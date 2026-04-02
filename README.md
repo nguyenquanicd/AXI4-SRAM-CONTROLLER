@@ -81,34 +81,8 @@ This document describes the **AXI4 SRAM Controller**, a hardware IP block that p
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           AXI4 SRAM Controller                               │
-│                                                                             │
-│   AW Channel          Write Path              SRAM              Read Path   │
-│  ┌─────────┐        ┌─────────────┐         ┌──────┐         ┌─────────────┐│
-│  │ AWADDR  │───────▶│   AXFSM     │────────▶│      │────────▶│   AXFSM     ││
-│  │ AWVALID │        │             │         │      │         │             ││
-│  │ AWREADY │◀───────│             │         │      │         │             ││
-│  │ AWBURST │        │   AWFIFO    │         │      │         │   ARFIFO    ││
-│  │ AWLEN   │───────▶│   WFIFO     │─┬──────▶│ SRAM │◀────────│             ││
-│  ─────────┘        └───────────── │       │      │         └─────────────┘│
-│                                     │       │      │                        │
-│   W Channel                         │       │      │         R Channel      │
-│  ┌─────────┐        ─────────────┐ │       │      │        ┌─────────────┐ │
-│  │ WDATA   │───────▶│   WFIFO     │─┘       │      │◀───────│   RFIFO     │ │
-│  │ WVALID  │        │             │         │      │        │             │ │
-│  │ WREADY  │◀───────│             │         │      │        │             │ │
-│  │ WLAST   │───────▶│             │         │      │        │   RDATA     │ │
-│  └─────────┘        └─────────────┘         │      │        │   RRESP     │ │
-│                                             │      │        │   RVALID    │ │
-│   B Channel                          Arbiter│      │        │   RREADY    │ │
-│  ┌─────────┐        ┌─────────────┐         │      │        └─────────────┘ │
-│  │ BRESP   │◀───────│   BFIFO     │◀────────│      │                        │
-│  │ BVALID  │◀───────│             │         │      │                        │
-│  │ BREADY  │───────▶│             │         │      │                        │
-│  └─────────┘        └─────────────┘         └──────┘                        │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
+<img width="8604" height="7608" alt="image" src="https://github.com/user-attachments/assets/3c996755-39e0-4eeb-8c4c-a0304dc7900b" />
+
 ```
 
 ---
