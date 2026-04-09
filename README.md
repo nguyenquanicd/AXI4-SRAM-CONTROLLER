@@ -80,7 +80,7 @@ This document describes the **AXI4 SRAM Controller**, a hardware IP block that p
 
 ## Architecture
 
-<img width="8604" height="7608" alt="image" src="https://github.com/user-attachments/assets/3c996755-39e0-4eeb-8c4c-a0304dc7900b" />
+![AXI4 SRAM Controller Architecture](docs/diagram.png)
 
 ---
 
