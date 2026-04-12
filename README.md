@@ -88,7 +88,7 @@ This document describes the **AXI4 SRAM Controller**, a hardware IP block that p
 
 ## Architecture
 
-![AXI4 SRAM Controller Architecture](AXI_SRAM_Specification.png)
+![AXI4 SRAM Controller Architecture](docs/diagram.png)
 
 The controller consists of five sub-modules:
 
