@@ -63,8 +63,8 @@ module m_vlsi_fifo #(
   // ============================================================================
   // Push/Pop Enable Logic (prevent overflow/underflow)
   // ============================================================================
-  assign push_en = i_push && !o_full;
-  assign pop_en  = i_pop  && !o_empty;
+  assign push_en = i_push & ~o_full;
+  assign pop_en  = i_pop  & ~o_empty;
 
   // ============================================================================
   // Write Pointer (Sequential)
@@ -108,7 +108,7 @@ module m_vlsi_fifo #(
   // ============================================================================
   // Full / Empty Flags (Combinational)
   // ============================================================================
-  assign o_full  = (wr_ptr[PARA_ADDR_WD] != rd_ptr[PARA_ADDR_WD]) &&
+  assign o_full  = (wr_ptr[PARA_ADDR_WD] != rd_ptr[PARA_ADDR_WD]) &
                    (wr_ptr[PARA_ADDR_WD-1:0] == rd_ptr[PARA_ADDR_WD-1:0]);
 
   assign o_empty = (wr_ptr == rd_ptr);

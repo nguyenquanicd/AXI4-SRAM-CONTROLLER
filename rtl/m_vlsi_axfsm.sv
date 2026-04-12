@@ -89,11 +89,11 @@ module m_vlsi_axfsm #(
   // ============================================================================
   // Handshake Detection (Combinational)
   // ============================================================================
-  assign hs = (reg_state == S_IDLE) && i_axvalid && o_axready;
+  assign hs = (reg_state == S_IDLE) & i_axvalid & o_axready;
 
   // Emit beats only in S_ADDR, and only when FIFO can accept.
   // The first beat is emitted in the cycle after AX handshake (original behavior).
-  assign beat_fire = (reg_state == S_ADDR) && !cnt_addr_done && i_fifo_not_full;
+  assign beat_fire = (reg_state == S_ADDR) & ~cnt_addr_done & i_fifo_not_full;
 
   // ============================================================================
   // FSM State Transition Logic (Combinational)
@@ -126,7 +126,7 @@ module m_vlsi_axfsm #(
   always_ff @(posedge i_clk or negedge i_rst_n) begin
     if (!i_rst_n) reg_cnt_addr <= {PARA_LEN_WD{1'b0}};
     else if (hs) reg_cnt_addr <= i_axlen + {{(PARA_LEN_WD - 1) {1'b0}}, 1'b1};
-    else if ((reg_state == S_ADDR) && !cnt_addr_done && i_fifo_not_full)
+    else if ((reg_state == S_ADDR) & ~cnt_addr_done & i_fifo_not_full)
       reg_cnt_addr <= reg_cnt_addr - {{(PARA_LEN_WD - 1) {1'b0}}, 1'b1};
   end
 
@@ -157,7 +157,7 @@ module m_vlsi_axfsm #(
   always_ff @(posedge i_clk or negedge i_rst_n) begin
     if (!i_rst_n) reg_axaddr <= {PARA_ADDR_WD{1'b0}};
     else if (hs) reg_axaddr <= i_axaddr;
-    else if ((reg_state == S_ADDR) && !cnt_addr_done && i_fifo_not_full) reg_axaddr <= addr_calc;
+    else if ((reg_state == S_ADDR) & ~cnt_addr_done & i_fifo_not_full) reg_axaddr <= addr_calc;
   end
 
   // ============================================================================
@@ -171,9 +171,9 @@ module m_vlsi_axfsm #(
   // ============================================================================
   // AXREADY Logic
   // ============================================================================
-  // Keep READY combinational with true accept capability so VALID&&READY
+  // Keep READY combinational with true accept capability so VALID&READY
   // always matches a transfer the FSM will actually capture this cycle.
-  assign o_axready    = (reg_state == S_IDLE) && i_fifo_not_full;
+  assign o_axready    = (reg_state == S_IDLE) & i_fifo_not_full;
 
   // ============================================================================
   // Output Assignments
@@ -184,6 +184,6 @@ module m_vlsi_axfsm #(
   assign o_axaddr_out = reg_axaddr;
   assign o_push_fifo  = beat_fire;
   assign o_id         = reg_id;
-  assign o_last       = beat_fire && (reg_cnt_addr == {{(PARA_LEN_WD - 1) {1'b0}}, 1'b1});
+  assign o_last       = beat_fire & (reg_cnt_addr == {{(PARA_LEN_WD - 1) {1'b0}}, 1'b1});
 
 endmodule : m_vlsi_axfsm

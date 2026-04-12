@@ -42,7 +42,7 @@ module m_vlsi_arbiter (
   always_ff @(posedge i_clk or negedge i_rst_n) begin
     if (!i_rst_n)
       arb_toggle <= 1'b0;
-    else if (o_arb_write_en || o_arb_sel)
+    else if (o_arb_write_en | o_arb_sel)
       arb_toggle <= ~arb_toggle;
   end
 
@@ -52,7 +52,7 @@ module m_vlsi_arbiter (
   // Write wins if: write requested AND (no read OR toggle favors write)
   // Read  wins if: read  requested AND (no write OR toggle favors read)
   // ============================================================================
-  assign o_arb_sel      = i_req_read  && (!i_req_write ||  arb_toggle);
-  assign o_arb_write_en = i_req_write && (!i_req_read  || !arb_toggle);
+  assign o_arb_sel      = i_req_read  & (~i_req_write |  arb_toggle);
+  assign o_arb_write_en = i_req_write & (~i_req_read  | ~arb_toggle);
 
 endmodule: m_vlsi_arbiter

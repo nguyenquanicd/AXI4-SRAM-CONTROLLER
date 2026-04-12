@@ -7,4 +7,5 @@
 $AXI_SRAM_HOME/rtl/m_vlsi_axfsm.sv
 $AXI_SRAM_HOME/rtl/m_vlsi_fifo.sv
 $AXI_SRAM_HOME/rtl/m_vlsi_arbiter.sv
+$AXI_SRAM_HOME/rtl/m_vlsi_sram_misc.sv
 $AXI_SRAM_HOME/rtl/m_vlsi_axi4_sram.sv
