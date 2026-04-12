@@ -1,8 +1,4 @@
-#--------------------------------------
-# AXI4 SRAM Controller Specification - README
-# Author: Trthinh (Ethan), Thang Luong (superzeldalink)
-# Page: VLSI Technology
-#--------------------------------------
+# AXI4 SRAM Controller
 
 ## Overview
 
@@ -93,16 +89,16 @@ This document describes the **AXI4 SRAM Controller**, a hardware IP block that p
 The controller consists of five sub-modules:
 
 ```
-                    ┌─────────────────────────────────────────────────────┐
-                    │              m_vlsi_axi4_sram (Top)                 │
-                    │                                                     │
-  AW ──────────────►│  u_axfsm_wr ──► u_awfifo ──┐                       │
-  AR ──────────────►│  u_axfsm_rd ──► u_arfifo ──┤                       │
-  W  ──────────────►│               u_wfifo  ────┤──► u_arbiter ──► SRAM │
-  B  ◄──────────────│               u_bfifo  ◄───┤                       │
-  R  ◄──────────────│               u_rfifo  ◄───┘                       │
-                    │         u_sram_misc (control/datapath glue)         │
-                    └─────────────────────────────────────────────────────┘
+                    ┌─────────────────────────────────────────────────┐
+                    │              m_vlsi_axi4_sram (Top)             │
+                    │                                                 │
+  AW ──────────────►│  u_axfsm_wr ──► u_awfifo ──┐                    │
+  AR ──────────────►│  u_axfsm_rd ──► u_arfifo ──┤                    │
+  W  ──────────────►│               u_wfifo  ────┤──► u_arbiter ──────│────► SRAM 
+  B  ◄──────────────│               u_bfifo  ◄───┤                    │
+  R  ◄──────────────│               u_rfifo  ◄───┘                    │
+                    │         u_sram_misc (control/datapath glue)     │
+                    └─────────────────────────────────────────────────┘
 ```
 
 | Module | Purpose |
