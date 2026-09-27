@@ -10,26 +10,36 @@ tb_verilator/
 core
 obj_dir/
 
-# VCS/sim artifacts
-sim/vcs/csrc/
-sim/vcs/DVEfiles/
-sim/vcs/AN.DB
-sim/vcs/*.log
-sim/vcs/*.fsdb
-sim/vcs/lib/
-sim/vcs/env/include/
-sim/*/*.vcd
-sim/*/imem.hex
+# VCS/sim artifacts (** prefix so these still match once nested under
+# AXI_SRAM_1ST/ or AXI_SRAM_2ND/ instead of being anchored to repo root)
+**/sim/vcs/csrc/
+**/sim/vcs/DVEfiles/
+**/sim/vcs/AN.DB
+**/sim/vcs/*.log
+**/sim/vcs/*.fsdb
+**/sim/vcs/lib/
+**/sim/vcs/env/include/
+**/sim/*/*.vcd
+**/sim/*/imem.hex
+**/sim/vcs/simv
+**/sim/vcs/simv.daidir/
+**/sim/vcs/ucli.key
+**/sim/vcs/vc_hdrs.h
+**/sim/vcs/*.fsdb
+**/sim/vcs/64/
 
 # Generated test binaries/images
-tb/tests/**/imem.hex
-tb/tests/**/*.elf
-tb/tests/**/*.bin
-tb/tests/**/*.dump
+**/tb/tests/**/imem.hex
+**/tb/tests/**/*.elf
+**/tb/tests/**/*.bin
+**/tb/tests/**/*.dump
 
 # Python cache
 __pycache__/
 *.pyc
+
+# docs/ diagram render tooling (npm deps for docs/render_diagram.mjs)
+**/docs/node_modules/
 
 # LINT
 vcst_*
