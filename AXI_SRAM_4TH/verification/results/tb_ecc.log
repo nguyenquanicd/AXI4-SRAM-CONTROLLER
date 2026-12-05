@@ -1,0 +1,9 @@
+ECC D=8 A=6 R=6 : triple errors n=3191 flagged=38.6% silent-miscorrect=1958
+ECC D=8 A=10 R=6 : triple errors n=3190 flagged=39.5% silent-miscorrect=1930
+ECC D=16 A=10 R=6 : triple errors n=3461 flagged=34.0% silent-miscorrect=2283
+ECC D=32 A=10 R=7 : triple errors n=3713 flagged=40.7% silent-miscorrect=2200
+ECC D=32 A=12 R=7 : triple errors n=3692 flagged=40.1% silent-miscorrect=2213
+ECC D=64 A=10 R=8 : triple errors n=3845 flagged=43.0% silent-miscorrect=2193
+ECC TB: end of test, checks=188600 errors=0
+TB PASS ecc
+tb_ecc.sv:71: $finish called at 2000000000000 (1ps)

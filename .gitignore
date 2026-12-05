@@ -44,3 +44,7 @@ __pycache__/
 # LINT
 vcst_*
 .vc*
+
+# Simulation build products of the Icarus flows (AXI_SRAM_3RD/4TH)
+**/verification/work/
+*.vvp
