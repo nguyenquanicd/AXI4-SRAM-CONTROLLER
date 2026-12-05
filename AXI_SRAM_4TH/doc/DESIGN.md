@@ -1,0 +1,345 @@
+# AXI_SRAM_4TH — design description
+
+AXI4 to SRAM bridge with optional **read-modify-write (RMW)** for SRAM macros without write strobe, optional **SEC-DED ECC with address**, and **ASIL-B / ASIL-D style safety mechanisms**, selected by parameters.
+Derived from `AXI_SRAM_3RD` (which stays untouched as the verified baseline). With the default parameters (`PARA_SRAM_BYTE_WE=1`, `PARA_ECC_EN=0`, `PARA_SAFETY_LEVEL=0`) the AXI/SRAM behaviour is that of 3RD; the only port change is four added alarm outputs.
+
+> **Scope of the safety claims.** The ASIL-B / ASIL-D labels describe the *mechanisms* and a *measured fault-injection detection ratio* of this RTL. They are **not** an ISO 26262 certification, not an FMEDA signed off on silicon failure rates, and not a proof. Section 9 lists exactly what was measured and what was not.
+
+Related documents: [BUG_FIX_REPORT.md](BUG_FIX_REPORT.md) (every defect found and fixed), [../README.md](../README.md) (overview and quick start), [../../AXI_SRAM_3RD/REVIEW.md](../../AXI_SRAM_3RD/REVIEW.md) (baseline).
+
+Contents: 1 files · 2 parameters · 3 ports · 4 RMW · 5 ECC · 6 safety · 7 timing · 8 area and performance · 9 verification and evidence · 10 fixed points · 11 limits and open items · 12 how to run
+
+---
+
+## 1. Files
+
+| File | Function |
+|---|---|
+| `rtl/m_vlsi_axi4_sram.sv` | Top: FIFOs, beat generators, arbiters, RMW control, SRAM controller, safety monitor, lockstep shadows |
+| `rtl/m_vlsi_axbeat.sv` | AW / AR head-beat generator (flip-mask incrementer, registered `last`), head-state parity (`PARA_PARITY`) |
+| `rtl/m_vlsi_fifo.sv` | FWFT FIFO, registered empty/full, optional entry parity, pointer parity + flag check (`PARA_CTL`) or lockstep pointers (`PARA_LOCK`) |
+| `rtl/m_vlsi_axi_fifopack.sv` | Packs / unpacks the W, R, B and AR-queue entries (W flags `partial`/`any`, R entry `{id, err, data, last}`) |
+| `rtl/m_vlsi_arbiter.sv` | Read/write arbiter (unchanged function) |
+| `rtl/m_vlsi_bank_arb.sv` | Per-bank arbitration, RMW start / write-back slots (`o_rmw_start`, `o_wr_commit`) |
+| `rtl/m_vlsi_rmw_ctl.sv` | RMW phase control (`ph_rd`, `ph_wr`), phase-state check `o_perr` |
+| `rtl/m_vlsi_sram_ctrl.sv` | Bank mux, ECC encode/decode per code word, RMW merge, strobe groups, ECC alarms, credit counter, duplicated ECC compare |
+| `rtl/m_vlsi_ecc_func.svh`, `m_vlsi_ecc_enc.sv`, `m_vlsi_ecc_dec.sv`, `m_vlsi_ecc_achk.sv` | Hsiao SEC-DED code, address contribution, encoder, decoder (every check/syndrome bit is one reduction XOR over a constant mask: balanced tree) |
+| `rtl/VLSIT_CELL_INV.sv` | Explicit inverter cell (copied from `VLSIT_OPEN_IP_CORE/000_Common/rtl_cells`), used for every complement copy (section 6.2) |
+| `rtl/m_vlsi_safe_mon.sv` | Credit invariant, watchdog, alarm aggregation (`o_safe_flt`, `o_safe_src`) |
+| `rtl/filelist.f` | Compile order |
+| `verification/` | Testbench, SRAM model, scripts, results (section 9, 12) |
+
+## 2. Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `PARA_DATA_WD`, `PARA_ADDR_WD`, `PARA_ID_WD`, `PARA_LEN_WD` | 32, 32, 4, 8 | AXI widths |
+| `PARA_FIFO_DEPTH`, `PARA_W/R/BFIFO_DEPTH` | 8 | FIFO depths (power of 2); R FIFO needs ≥ 4 entries for 1 beat/cycle |
+| `PARA_NUM_BANKS` | 1 | Parallel SRAM banks |
+| `PARA_INC_WD` | 12 | Address bits that may change inside a burst (4 KB) |
+| `PARA_AR_QUEUE_DEPTH` | 4 | AR transaction queue (0 = none) |
+| **`PARA_SRAM_BYTE_WE`** | 1 | 1: macro has write strobes (one per byte, or one per ECC code word when ECC is on). **0: no strobe, a partial AXI write becomes RMW** |
+| **`PARA_RMW_FAST`** | 0 | 0: merged word is registered, 3 cycles per partial beat (short paths). 1: merge-through, 2 cycles per partial beat; **ECC must be off** |
+| `PARA_SRAM_IDX_WD` | 10 | Word-address bits the macro decodes (folded into the ECC) |
+| **`PARA_ECC_EN`** | 0 | SEC-DED on every SRAM word (check bits stored next to the data) |
+| **`PARA_ECC_GRAN`** | 32 | Data bits per code word (divides `PARA_DATA_WD`, multiple of 8). 8: byte code words, byte writes need no RMW when the macro has one strobe per code word |
+| **`PARA_SAFETY_LEVEL`** | 0 | 0 = QM, 1 = ASIL-B mechanisms, 2 = ASIL-D mechanisms; levels 1 and 2 need `PARA_ECC_EN=1`, `PARA_ECC_GRAN ≤ 32` and `PARA_DATA_WD ≤ 32` (wider code words or 64-bit data exceed the 18-level path budget; the RTL reports an error at time 0 through `initial $error`) |
+| `PARA_SAFE_TMO` | 64 | Arbitration watchdog limit in cycles (level ≥ 1) |
+
+Derived: `LPARA_NG` code words per SRAM word; `LPARA_CB` check bits per code word (4/5/6/7/8/9 for GRAN+IDX ≤ 4/11/26/57/120/…); `LPARA_SDW = DATA_WD + NG·CB` SRAM word width; `LPARA_MGW` macro strobe groups (1 when `PARA_SRAM_BYTE_WE=0`, NG with ECC, else one per byte).
+
+## 3. Ports added to 3RD
+
+| Port | Dir | Description |
+|---|---|---|
+| `o_safe_ce` | out | One-cycle pulse: a single-bit SRAM error was corrected |
+| `o_safe_ue` | out | One-cycle pulse: an uncorrectable word was read (SLVERR returned) |
+| `o_safe_flt` | out | Registered, sticky until reset: a safety mechanism fired |
+| `o_safe_src[7:0]` | out | Sticky source bits (table in 6.3) |
+| `o_sram_*` | — | Word is `{check bits of code words NG-1..0, data}` (`LPARA_SDW` bits); `o_sram_wstrb` has `LPARA_MGW` bits (constant 1 when the macro has no strobe) |
+
+There is no input to clear the sticky flag; add one when the IP is integrated.
+
+## 4. Read-modify-write
+
+A beat is **partial** when some macro strobe group has `0 < strobe bits < all bits`. With `PARA_SRAM_BYTE_WE=1` and no ECC nothing is partial (the macro takes the byte strobes). With `PARA_SRAM_BYTE_WE=0` every beat with `wstrb ≠ all-ones` is partial; with ECC and byte code words (`GRAN=8`) a strobe bit covers a whole code word, so nothing is partial.
+
+Phases (single-port macro, one bank shown):
+
+| Cycle | Phase | Action |
+|---|---|---|
+| c0 | `rmw_start` | Read at the head address. Nothing is popped: the head AW beat and the W-FIFO head stay in place |
+| c1 | `ph_rd` | The old word returns; ECC decode and correction; bytes with a strobe are replaced by W data. **FAST:** the merged word is written in this cycle |
+| c2 | `ph_wr` | Registered mode: the merged word (`reg_m`) is written; head beat and W entry are consumed |
+
+Rules:
+
+* The RMW read (`rmw_start`) is not a read issue: it returns to the merge path, not to the R FIFO, and takes no read credit. The bank arbiter does not issue a normal read in the cycle of an `rmw_start` (the single port is busy) and the forced RMW write blocks a read of its bank, so the read-credit invariant `credit + R-FIFO count + pending == 2**RPW` holds.
+* Only the macro strobe groups that contain a strobe bit are written back (`w_touch_g`). With `MGW=1` (no strobe) all groups are written.
+* Single-bit errors in a touched word are corrected and written back (implicit scrub). There is no background scrub engine.
+* A touched word that is **uncorrectable** is not written back (`reg_rmw_bad` → `w_wr_skip`), the macro keeps its content, `o_safe_ue` pulses and the burst gets **SLVERR** on its single B response (`reg_ue_acc` accumulates over the beats, cleared at the B push).
+
+Measured latency and throughput (testbench `perf` mode, QM, 32-bit):
+
+| Case | Registered (`RMW_FAST=0`) | FAST (`RMW_FAST=1`) |
+|---|---|---|
+| single full write, AWVALID→BVALID | 3 cycles | 3 cycles |
+| single partial write | 5 cycles | 4 cycles |
+| partial-strobe stream | 0.332 beat/cycle | 0.497 beat/cycle |
+| 16-beat bursts, reads + partial writes concurrently | 0.570 beat/cycle total | 0.665 beat/cycle total |
+| full writes / reads | 0.988–0.997 beat/cycle | same |
+| single read, ARVALID→RVALID | 5 cycles | 5 cycles |
+
+A single-port macro needs one read and one write per partial beat, so **2 cycles per beat is the lower bound; FAST reaches it.** One partial beat per cycle would need a macro with a separate read port (1R1W). ECC and the safety levels do not change these figures (measured at level 2).
+
+## 5. ECC
+
+* **Code:** Hsiao odd-weight-column SEC-DED; check bits `CB` from the closed form in `m_vlsi_ecc_func.svh`. One code word per `PARA_ECC_GRAN` data bits; the SRAM word is `{chk[NG-1], …, chk[0], data}`.
+* **Address in ECC:** the word index `addr[BYTE_LSB +: IDX_WD]` is part of the code word (columns for the address bits), so a macro that returns the word of another address gives a non-zero syndrome. The address contribution `achk` is computed once per access (`m_vlsi_ecc_achk`) and registered at issue (`reg_ret_achk`), which keeps the address XOR tree out of the read-return path.
+* **Syndrome classes (decoder):** `sbe` = syndrome of a valid single-bit position (data or check bit), corrected; `ue` = non-zero syndrome that is not a single-bit class; `aerr` ⊂ `ue` = syndrome of a single wrong address bit. `sbe` and `ue` are constant truth tables indexed by the syndrome (a mux tree, one level per syndrome bit).
+* **Read:** a corrected word returns normally with `o_safe_ce`; an uncorrectable word returns with `RRESP = SLVERR` and `o_safe_ue`.
+* **Guaranteed by the unit test (section 9.2):** all single-bit errors corrected; all double-bit errors flagged `ue`; all single-bit address errors flagged `ue`+`aerr`. Triple errors are not guaranteed (about 34–43 % are flagged, the rest are silently miscorrected, as with any SEC-DED).
+* **Integration:** the macro content must be valid code words before the first read (initialise by a write sweep or an SRAM BIST); an uninitialised word is read as `ue`.
+
+## 6. Functional safety
+
+### 6.1 Levels
+
+| Level | `PARA_SAFETY_LEVEL` | Mechanisms |
+|---|---|---|
+| QM | 0 | none (ECC optional) |
+| ASIL-B | 1 | ECC; one parity bit per FIFO entry (late `err` bit as an inverted copy; the R entry uses one parity bit per 16 bits, the other FIFOs one per entry); AW/AR head-state parity (one bit per 4 low address bits plus one for the rest); FIFO pointer parity + flag-versus-pointer check (`PARA_CTL`); complementary copies of the burst UE accumulator `reg_ue_acc` and of the `hvalid` flag of both beat generators (registered mismatch); RMW phase check; read-credit invariant; arbitration watchdog (its inputs registered, limit `PARA_SAFE_TMO + 1` cycles) |
+| ASIL-D | 2 | Level 1 **except** the pointer check, which is replaced by the pointer shadows; plus per-byte FIFO parity; lockstep shadow of the control chain (both beat generators, arbiter, bank arbiter, RMW control) with registered comparators of the heads and of 16 control outputs; shadow credit counter; shadow FIFO pointers and flags; duplicated ECC decoder and encoder with registered compare |
+
+All checkers feed `m_vlsi_safe_mon`, which keeps every source in a sticky register (reset only) and drives `o_safe_flt`.
+
+### 6.2 What the shadows need in the back-end
+
+The lockstep copies have the same inputs and the same logic as the main copy; any tool that merges identical logic would remove them. The RTL marks the shadow modules `(* keep_hierarchy, dont_touch *)` and the shadow flops `(* keep *)`. **The back-end flow must honour `dont_touch` on these instances** (and a floorplan should place them apart or delay them for common-cause coverage; this RTL does not add a time delay between main and shadow).
+
+**Complement copies use an explicit inverter cell.** Four checks store the logical complement of a signal in a second flop: the burst UE accumulator (`g_ue_chk` in the top), the `hvalid` flag and the `err` flag of both beat generators (`m_vlsi_axbeat`), and the late `err` bit of the R-FIFO entry (`m_vlsi_fifo`, `g_late`). Written as `~x`, the complement is an inverter that synthesis folds into the flop (inverted-output flop or De Morgan into the cone) and, with identical logic, can even merge with the main flop. Each complement is therefore an instance of `VLSIT_CELL_INV` marked `(* keep_hierarchy = "yes", dont_touch = "true" *)`; its output is the only driver of the copy flop. **The back-end must keep these INV instances** (no removal, no push-through of the inversion into the flop). Each adds one gate level in front of the copy flop; the depth figures of section 7 include it (kept-hierarchy flow).
+
+### 6.3 `o_safe_src` map
+
+| Bit | Source | Level |
+|---|---|---|
+| 0 | uncorrectable ECC error | ≥ 1 |
+| 1 | FIFO entry parity / FIFO pointer check | ≥ 1 |
+| 2 | AW/AR head-state parity | ≥ 1 |
+| 3 | RMW phase state illegal / UE accumulator complement broken | ≥ 1 |
+| 4 | read-credit invariant violated | ≥ 1 |
+| 5 | arbitration watchdog | ≥ 1 |
+| 6 | control lockstep mismatch | 2 |
+| 7 | ECC encoder/decoder copy mismatch | 2 |
+
+## 7. Timing: logic-depth method and results
+
+**Requirement:** no path longer than 18 logic levels.
+
+**Method (proxy, not STA):** yosys `synth -flatten -noshare`, then `abc -g AND,NAND,OR,NOR,XOR,XNOR,ANDNOT,ORNOT,MUX` (2-input gates, a MUX counts as one level), then `ltp -noff` (longest topological path, flop to flop or port). `abc -D` has no effect in this gate mode, so the mapping is abc's own and varies by about ±1–2 levels between netlist revisions; the figures below are for the final RTL only.
+
+| Configuration | Longest path (levels) | Flops | 2-input gates (incl. mux) | Total cells |
+|---|---|---|---|---|
+| default (BYTE_WE=1, no ECC, QM) | **14** | 996 | 1428 | 2424 |
+| BYTE_WE=0 (RMW registered) | **17** | 1046 | 1527 | 2573 |
+| BYTE_WE=0, RMW_FAST=1 | **15** | 1013 | 1496 | 2509 |
+| BYTE_WE=0, ECC GRAN=32 | **16** | 1057 | 1895 | 2952 |
+| BYTE_WE=1, ECC GRAN=8 | **16** | 1004 | 1932 | 2936 |
+| BYTE_WE=1, ECC GRAN=16 | **16** | 1048 | 1933 | 2981 |
+| 2 banks, BYTE_WE=0, ECC GRAN=32 | **17** | 1058 | 1998 | 3056 |
+| 64-bit data, BYTE_WE=0, ECC GRAN=64 | **18** | 1633 | 2753 | 4386 |
+| 64-bit data, BYTE_WE=1, ECC GRAN=8 | **17** | 1548 | 2885 | 4433 |
+| ASIL-B, BYTE_WE=0, ECC GRAN=32 | **17** | 1153 | 2700 | 3853 |
+| ASIL-D, BYTE_WE=0, ECC GRAN=32 | **16** | 1388 | 3392 | 4780 |
+| ASIL-B, BYTE_WE=1, ECC GRAN=8 | **17** | 1097 | 2696 | 3793 |
+| ASIL-D, BYTE_WE=1, ECC GRAN=8 | **17** | 1324 | 3309 | 4633 |
+
+Longest path over all measured configurations: **18** (limit 18). Configurations not measured: `NB>2`, other `PARA_SRAM_IDX_WD`, `PARA_AR_QUEUE_DEPTH=0`.
+
+
+
+
+**Shadow copies and INV cells in context.** The flat flow merges identical copies and folds the explicit `VLSIT_CELL_INV` cells (section 6.2) into the logic, so the lockstep and duplicated-ECC paths and the extra INV level are not seen there. A second flow keeps these instances as separate modules (`read_slang --keep-hierarchy`; the shadow modules and the INV cells carry `keep_hierarchy`/`dont_touch`; `ltp` per module). Final RTL:
+
+| Configuration (ASIL-D unless noted) | top module (INV level included) | shadow ECC decoder alone | shadow ECC encoder alone | shadow beat generator alone |
+|---|---|---|---|---|
+| ASIL-B, BYTE_WE=0, GRAN=32 | 17 | – | – | – |
+| BYTE_WE=0, GRAN=32 | 16 | 16 | 5 | 14 |
+| BYTE_WE=1, GRAN=8 | 16 | 12 | 3 | 14 |
+| BYTE_WE=1, GRAN=16 | 17 | 10 | 4 | 14 |
+
+All other kept modules (arbiter 2, bank arbiter 3, RMW control 1, INV cell 1) are far below the limit. **For the supported ASIL configurations (32-bit data) the limit of 18 holds in both flows** (kept flow 16–17, flat 16–17). The proxy is noisy: an edit that only added width casts (identical logic) moved the 32-bit `GRAN=32` shadow decoder alone from 14 to 16, so read every entry as ±2.
+
+**64-bit data at levels 1 and 2 is rejected (F18).** The critical path there is `i_sram_rdata` → primary decoder → OR of the code-word UE flags → OR with `reg_ret_err` → R-FIFO late bit (+ INV copy). With the explicit INV cell the kept-hierarchy proxy measured 18 (`GRAN=32`) and 19–20 (`GRAN=8`) over several runs, against 16 in the flat flow: no margin on the budget and no way to confirm it with this proxy. Instead of leaving it unconfirmed, `PARA_SAFETY_LEVEL > 0` now requires `PARA_DATA_WD ≤ 32`. 64-bit data at level 0 stays allowed (flat 17–18).
+
+The duplicated decoder is compared on the corrected data and the sbe/ue classes: the two outputs are XORed and every difference bit is registered before the OR, so the compare path is the decoder plus one XOR. Decoder alone with 64-bit code words is 17–18 levels, which is why levels 1 and 2 accept `PARA_ECC_GRAN ≤ 32` only: flat `ltp` for 64-bit data with `GRAN=64` measured 19 (ASIL-B) and 20 (ASIL-D); with `GRAN=32` (two code words) 16–17 flat and 18 in the kept-hierarchy flow. Levels 1 and 2 are therefore limited to 32-bit data and `GRAN ≤ 32` (F8, F18). At level 0 `GRAN=64` is allowed (flat 18).
+
+Main structural changes that bring the depth down (all functionally verified):
+
+| Change | Effect |
+|---|---|
+| Incrementer by flip mask `fm` (`INCR: i ≥ size`, `FIXED: 0`, `WRAP: len<<size`) with a Sklansky prefix instead of an adder and comparator | AW/AR next-address path 24 → ≤ 16 |
+| `last` flag and FIFO empty/full flags are flops | control chain (FIFO flag → arbiter → head advance → AR queue pop) 16–19 → ≤ 16 |
+| `achk` registered at issue; no bank mux for `NB=1`; registered RMW UE report | ECC read path 20–23 → ≤ 17 |
+| Decoder classes as constant tables indexed by the syndrome, UE as its own table | decoder 20 → 17 (GRAN=8, 64-bit); removes the `nz & ~sbe` levels |
+| Syndrome / check-bit trees as one reduction XOR over a constant mask (balanced) instead of a serial `^` chain | ASIL-D 32-bit top 18 → 16 (kept flow); within the ±2 noise of the proxy, the guarantee of a balanced tree is what counts |
+| Head-state parity per 4 address bits; late `err` bits (R-FIFO entry, AW/AR head 4 KB check) stored as inverted copies outside the parity; R-entry parity per 16 bits at level 1 | parity paths 19–21 → ≤ 18; with the explicit INV cell (+1 level) ASIL-B/D were 19, back to 17 |
+| Watchdog inputs (`req`, `progress`) registered in `safe_mon`; `o_safe_flt` taken from the sticky source register (`|reg_src`) instead of `|(reg_src | w_raw)` | arbitration chain → `o_safe_flt` 19 → ≤ 17 (seen in the hierarchical flow); `o_safe_flt` rises one cycle later than the source bit |
+
+## 8. Area and performance
+
+Flat yosys estimate, same flow as section 7 (flops and 2-input-gate count, **relative figures only**; no library, no placement):
+
+Relative to the default configuration (2424 cells): BYTE_WE=0 registered RMW +6 %; ECC GRAN=32 (with RMW) +22 %; ASIL-B (RMW + ECC) +31 % over ECC alone; ASIL-D +24 % over ASIL-B. The flat flow keeps the FIFO storage as flops (no SRAM macro for the FIFOs), which dominates the totals; the added ECC check bits live in the SRAM macro and are not counted here.
+
+Throughput and latency: section 4. The safety levels add no cycles: every latency and throughput line of `verification/results/perf_asilD.log` (ASIL-D, ECC GRAN=32, BYTE_WE=0) equals `perf_qm_b0.log` (QM, no ECC, BYTE_WE=0).
+
+## 9. Verification and evidence
+
+All runs: Icarus Verilog 14 devel (`vvp`) on the RTL in `rtl/`, Verilator 5 lint, yosys for the proxy figures. **Not run:** a commercial simulator (VCS/Questa), UVM/VIP, gate-level or post-layout simulation, STA, CDC/RDC tools (the design has one clock and one reset), formal equivalence against 3RD.
+
+### 9.1 Testbench
+
+`verification/tb_axi_sram4.sv` + `m_vlsi_sram4_iv.sv` (parameterised SRAM model with strobe groups, ECC words, address-fault injection). Self-checking scoreboard on the AXI side (data, responses, ordering, IDs), the SRAM side (address and strobe of every access), X checks, stall stability checks and the read-credit invariant (white-box). Modes:
+
+| Mode | Content |
+|---|---|
+| `rand` | random bursts (INCR/FIXED/WRAP, sizes, strobes, back-pressure) in several phases |
+| `perf` | latency and throughput scenarios of section 4 |
+| `fault` | single/double-bit faults in the SRAM words, address fault; exact counting of `o_safe_ce`/`o_safe_ue`; scrub, skip-on-UE and multi-beat RMW bursts over faulty words (step 4b) |
+| `sfault` | single-bit upsets in RTL state (section 9.4) |
+
+### 9.2 Results
+
+| Run | Result | Checks | Errors | RMW beats | CE / UE pulses |
+|---|---|---|---|---|---|
+| asilB_e32: rand, level B, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 92553 | 0 | 2127 | 0 / 0 |
+| asilB_e32_f: fault, level B, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 164603 | 0 | 4093 | 4485 / 3296 |
+| asilB_e8: rand, level B, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 101791 | 0 | 0 | 0 / 0 |
+| asilB_e8_f: fault, level B, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 181559 | 0 | 0 | 4198 / 2509 |
+| asilD_e32: rand, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 112632 | 0 | 1421 | 0 / 0 |
+| asilD_e32_f: fault, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 156969 | 0 | 4177 | 4515 / 3407 |
+| asilD_e8: rand, level D, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 113255 | 0 | 0 | 0 / 0 |
+| asilD_e8_f: fault, level D, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 145806 | 0 | 0 | 4120 / 2507 |
+| asilD_fd2: rand, level D, NB=1 FD=2 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 103869 | 0 | 2473 | 0 / 0 |
+| asilD_nb2: rand, level D, NB=2 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 129096 | 0 | 2312 | 0 / 0 |
+| b0: rand, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 64605 | 0 | 1331 | 0 / 0 |
+| b0_nb2: rand, level QM, NB=2 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 113716 | 0 | 2302 | 0 / 0 |
+| b0f: rand, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=1 ECC=0 GRAN=32 | PASS | 105086 | 0 | 1992 | 0 / 0 |
+| e16: rand, level QM, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=16 | PASS | 94634 | 0 | 1959 | 0 / 0 |
+| e32: rand, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 137833 | 0 | 1227 | 0 / 0 |
+| e32_f: fault, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 142447 | 0 | 4094 | 4504 / 3189 |
+| e32_nb2: rand, level QM, NB=2 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 87430 | 0 | 2010 | 0 / 0 |
+| e8: rand, level QM, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 104269 | 0 | 0 | 0 / 0 |
+| e8_f: fault, level QM, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 146259 | 0 | 0 | 3975 / 2585 |
+| perf_b0: perf, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 65043 | 0 | 1281 | 0 / 0 |
+| perf_b0f: perf, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=1 ECC=0 GRAN=32 | PASS | 62524 | 0 | 1281 | 0 / 0 |
+| qm_def: rand, level QM, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 97201 | 0 | 0 | 0 / 0 |
+
+22 of 22 runs PASS.
+
+
+
+
+ECC unit test (`tb_ecc.sv`): 188 600 checks, 0 errors (six D/A pairs: all single, all double and all single-address-bit errors).
+
+### 9.3 Mutation test (`verification/run_mutants4.sh`)
+
+| Mutant | Verdict |
+|---|---|
+| m01_merge_strobe_inverted | KILLED ((rand, -DBWE=0 -DECC=0)) |
+| m02_ecc_no_correction | KILLED ((fault, -DBWE=0 -DECC=1 -DGRAN=32)) |
+| m03_ue_flags_clean_word | KILLED ((rand, -DBWE=0 -DECC=1 -DGRAN=32)) |
+| m04_ue_acc_never_set | KILLED ((fault, -DBWE=0 -DECC=1 -DGRAN=32)) |
+| m05_fifo_empty_stuck_low | KILLED ((rand, -DBWE=0 -DECC=0)) |
+| m06_rmw_no_write_skip | KILLED ((fault, -DBWE=0 -DECC=1 -DGRAN=32)) |
+| m07_credit_check_false_alarm | KILLED ((rand, -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1)) |
+| m08_encoder_ignores_address | KILLED ((fault, -DBWE=0 -DECC=1 -DGRAN=32)) |
+| m09_ue_not_reported | KILLED ((fault, -DBWE=0 -DECC=1 -DGRAN=32)) |
+| m10_fifo_full_stuck_low | KILLED ((rand, -DBWE=0 -DECC=0)) |
+| m11_shadow_decoder_wrong_addr | KILLED ((rand, -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2)) |
+| m12_lockstep_shadow_stalled | KILLED ((rand, -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2)) |
+| m13_hvalid_copy_wrong_set | KILLED ((rand, -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1)) |
+| m14_fifo_ptr_parity_wrong | KILLED ((rand, -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1)) |
+
+14 of 14 mutants killed.
+
+
+
+
+One mutant (`m04`) survived the first run: the fault mode only wrote single-beat RMW bursts, so a UE in an early beat of a burst never reached the B response. That was a **testbench gap**; step 4b (multi-beat partial writes over faulty words) was added and the mutant is now killed.
+
+### 9.4 Fault-injection campaign (`sfault`)
+
+Method: one single-bit upset (a flop or one FIFO storage bit) at a random site of 36 and a random cycle 3–90 after the start of a concurrent read/write run (random bursts, partial strobes included); 288 injections per level (8 per site). *Dangerous* = the scoreboard saw a wrong response, wrong data, wrong SRAM address/strobe, or the run hung. *Detected* = any alarm (`o_safe_flt`, any `o_safe_src` bit, or `o_safe_ue`) was raised at any time after the injection. *Silent* = dangerous and not detected.
+
+| Run | Injections | Dangerous | Detected | Silent | Detection of dangerous |
+|---|---|---|---|---|---|
+| level 0 (QM), BYTE_WE=0 ECC GRAN=32 | 288 | 155 | 3 | 152 | 1.9 % |
+| level 1 (ASIL-B), same | 288 | 155 | 155 | 0 | 100.0 % |
+| level 2 (ASIL-D), same | 288 | 155 | 155 | 0 | 100.0 % |
+| level 2 (ASIL-D), BYTE_WE=1 ECC GRAN=8 | 288 | 148 | 148 | 0 | 100.0 % |
+
+
+
+
+Sites with the most dangerous effect at level 0 are the FIFO and beat-generator control state (pointers, `hvalid`, `last`, `cnt`, `id`) and the UE accumulator; pure payload sites (FIFO memory) are mostly benign because the data parity / ECC covers them.
+
+### 9.5 What this does and does not show
+
+* The ratio is over **single-point, single-bit upsets of the 36 enumerated RTL state sites, uniformly sampled per site** (not weighted by flop count or failure rate) at 8 samples per site. With 0 silent in 303 dangerous injections at level 2 the 95 % upper bound on the silent fraction of this population is about 1 % (rule of three); at level 1 it is 0 of 155 (about 2 %). Level 1 previously had one silent case (`hvalid` of the read beat generator, F13), now covered; at 8 samples per site this does not prove that no other silent single-bit case exists.
+* *Detected* is not *detected before the error left the interface*: **detection latency and the fault-tolerant time interval were not analysed.**
+* Not modelled: transient faults on combinational nodes, multiple-point faults, common-cause faults between main and shadow, faults of the checkers themselves (latent-fault metric), clock/reset faults, faults in the SRAM macro periphery beyond what ECC covers, and the `reg_m`/`ret_*` flops whose upsets were *masked* (not dangerous) in this workload.
+* No SPFM, LFM or PMHF value is derived. ISO 26262 targets for orientation: SPFM ≥ 90 % (ASIL-B) / ≥ 99 % (ASIL-D); LFM ≥ 60 % / ≥ 90 %; PMHF < 100 FIT / < 10 FIT. Computing them needs failure rates, a cell-level safety analysis of the final netlist, latent-fault analysis and the system context.
+
+## 10. Fixed points (bugs found and corrected, including in the testbench)
+
+Detailed per-fix account (symptom, root cause, files, evidence) and the list of what was not fixed: [BUG_FIX_REPORT.md](BUG_FIX_REPORT.md).
+
+| # | Where | Problem | Fix | Found by |
+|---|---|---|---|---|
+| F1 | RMW + ECC, `sram_ctrl` | The RMW write-back strobe also rewrote **untouched** ECC code words: a bad word elsewhere in the SRAM word was silently re-encoded and its error hidden | Macro strobe only for groups with a strobe bit (`w_touch_g`, `w_stb[g]`) | fault test |
+| F2 | RMW + ECC | An RMW over an **uncorrectable** word wrote the merged word back (turning a detected error into valid-looking data) | Skip the write-back (`reg_rmw_bad` → `w_wr_skip`), SLVERR on the burst via the registered flag | fault test |
+| F3 | RMW / read credit | The RMW read must not be counted as a read issue (R-FIFO credit, return to the R FIFO) and must not collide with a normal read on the single port | `rmw_start` is separate from `rd_issue`; `bank_arb` blocks reads in the `rmw_start` cycle and in the forced write cycle; the credit invariant is checked in the TB (`CHECK_CRED`) | TB credit monitor |
+| F4 | ECC | `f_ecc_r` (check-bit count) was a loop too slow to elaborate in Verilator | Closed form | simulation |
+| F5 | Timing | Several paths were 19–24 levels (adder in `axbeat`, FIFO flag compare, ECC read path, parity after the late `err`) | Section 7 table | `ltp` |
+| F6 | `ue_acc` | The UE accumulator (decides BRESP) had no protection: 4/4 injections dangerous and silent at levels 0, 1 and 2 in the first campaign | Complementary copy, registered mismatch on source bit 3 (level ≥ 1) | `sfault` |
+| F7 | FIFO control | At level 1 pointer, flag and `hvalid`-type upsets were silent (detection 77 % of dangerous) | `PARA_CTL`: pointer parity + flag check; per-4-bit address parity (detection 99.4 %, the last residual closed by F13) | `sfault` |
+| F8 | ECC compare / wide groups | The duplicated-decoder compare was decoder + XOR + wide OR (> 18 levels at GRAN=32, invisible in the flat flow); with `GRAN=64` the decode path itself is 19–20 levels at levels 1/2 | Registered difference bits before the OR; `PARA_SAFETY_LEVEL > 0` requires `PARA_ECC_GRAN ≤ 32` | in-context measurement with the kept-hierarchy flow |
+| F9 | Testbench | Fault mode had no multi-beat RMW bursts: mutant `m04` survived | Step 4b | mutation test |
+| F10 | Testbench | `tb_ecc*.sv` still used the old decoder port; stale files | New `tb_ecc.sv` with `achk`/`enc`/`dec`; old files removed | review |
+| F11 | RTL (FAST mode) | `reg_m` (declared `logic`, written by `always_ff` in one generate branch and by a continuous `assign` in the other) is an Icarus elaboration error in merge-through mode | `always_comb reg_m = '0` in that generate branch (Icarus prints a harmless "no sensitivities" warning) | regression |
+| F12 | Testbench | Credit-invariant and ECC-alarm checks fire by design under `sfault` | Disabled while `sfault_en`; timeout/abort made non-fatal there | `sfault` bring-up |
+| F13 | Level 1 residual | `hvalid` of the read beat generator: 1 of 155 dangerous injections silent at level 1 | Complementary `hvalid` copy with registered mismatch in `m_vlsi_axbeat` (both generators) | `sfault` |
+| F14 | Timing | Arbitration chain → watchdog → `o_safe_flt` was 19 levels in the hierarchical flow | Watchdog inputs registered | kept-hierarchy `ltp` |
+| F15 | Safety / synthesis | The complement copies (`ue_acc`, `hvalid`, `err`, R-FIFO late bit) were written `~x`: synthesis may fold or merge the inversion, which silently removes the copy | Each complement is an explicit `VLSIT_CELL_INV` instance (`keep_hierarchy`, `dont_touch`); back-end must keep it (section 6.2) | review of the user's requirement |
+| F16 | Timing | ASIL-B/D rose to 19 levels with the INV cell (+1) in front of the copy flop | R-entry parity per 16 bits at level 1, `o_safe_flt` from `reg_src`; syndrome / check-bit trees as balanced reduction XORs | `ltp` (flat and kept) |
+| F17 | Testbench | Mutants `m08` (encoder address term) and `m13` (hvalid copy) reported `MUTATION NOT APPLIED` after the RTL text changed | Mutation patterns updated to the new text; a mutant that cannot be applied is shown as `MUTATION NOT APPLIED` and does not count as killed | `run_mutants4.sh` output |
+| F18 | Timing / scope | 64-bit data at ASIL-D (decode + UE OR + INV copy of the R-FIFO late bit) measured 18–20 levels in the kept-hierarchy proxy, unconfirmable within the 18-level budget | `PARA_SAFETY_LEVEL > 0` requires `PARA_DATA_WD ≤ 32` (`g_bad_safe_wd`, error at time 0, checked by instantiating the top with 64-bit data and level 1: the message is printed); the 64-bit ASIL rows were removed from sections 7 and 8 | Stop-hook review of the open item |
+
+## 11. Limits and open items
+
+1. Indicative only (section 9.5): no certification evidence, no FMEDA on failure rates, no detection-latency / FTTI analysis.
+2. Depth figures are a yosys/abc proxy, not STA; they vary ±1–2 levels with the netlist. A real library flow must be re-checked, especially at ASIL-D with `dont_touch` shadows.
+3. The depth of the shadow paths was measured with the kept-hierarchy flow (section 7), still a yosys proxy; a library flow with `dont_touch` shadows must repeat it.
+4. Level 1: no silent injection in the final campaign (155 of 155 dangerous detected). The earlier residual (`hvalid` of the read beat generator) is fixed by F13; unsampled sites or multi-point faults may still escape (section 9.5).
+5. The sticky flag has no clear input. The watchdog and credit checks are not periodically self-tested (no latent-fault coverage).
+6. `PARA_RMW_FAST=1` with ECC, `PARA_SAFETY_LEVEL>0` without ECC and `PARA_SAFETY_LEVEL>0` with `PARA_ECC_GRAN>32` and `PARA_SAFETY_LEVEL>0` with `PARA_DATA_WD>32` are rejected by an `initial $error` guard at time 0 (simulators stop or report it; a synthesis flow that ignores `initial` will not), so they are not usable configurations.
+7. A partial-write stream cannot exceed 1 beat per 2 cycles on a single-port macro; 1R1W macro would be needed.
+8. WRAP bursts with an illegal length (not 2, 4, 8 or 16 beats) behave differently from 3RD (the flip mask derives from `len`); legal AXI4 bursts are identical.
+9. Not exercised at system level: `PARA_DATA_WD` other than 32 (64-bit data, allowed at level 0 only, is synthesised for the depth/area figures and covered by the ECC unit test only), `NB>2`, `PARA_FIFO_DEPTH=2` at level 1, `PARA_SRAM_IDX_WD` other than 10 (the unit test covers other D/A pairs).
+10. `AXI_SRAM_3RD/verification/run_regress.sh` was re-run unchanged on 2026-12-05: 18 `rand` runs and the `perf` run PASS (3RD itself is untouched). It does not cover the 4TH options; use `verification/run_regress4.sh` for those.
+
+## 12. How to run
+
+Tools (Windows): oss-cad-suite at `C:\Tools\oss-cad-suite` (`iverilog`, `vvp`, `verilator_bin`, `yosys` + slang plugin). From Git Bash:
+
+```sh
+cd verification
+./run4.sh <tag> <rand|perf|fault|sfault> <rounds> <seed> -DBWE=0 -DRMWF=0 -DECC=1 -DGRAN=32 -DNB=1 -DFD=8 -DASIL=0
+./run_regress4.sh        # 22 configurations, summary in results/regress.txt
+./run_mutants4.sh        # mutation test, results/mutants.txt
+```
+
+Unit test: `iverilog -g2012 -I ../rtl ../rtl/m_vlsi_ecc_achk.sv ../rtl/m_vlsi_ecc_enc.sv ../rtl/m_vlsi_ecc_dec.sv tb_ecc.sv -o ecc.vvp && vvp ecc.vvp`.
+Lint: `verilator_bin --lint-only -Wall -f rtl/filelist.f --top-module m_vlsi_axi4_sram -GPARA_ECC_EN=1 -GPARA_SAFETY_LEVEL=2` (remaining warnings: unused signals of disabled options and `PINCONNECTEMPTY` on the unused `o_count`/`o_full` outputs; run with `-Wno-UNUSEDSIGNAL` to see only the latter). The unit test takes about 8 minutes.

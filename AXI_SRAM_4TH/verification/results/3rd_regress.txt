@@ -1,0 +1,36 @@
+new_nb1_s11 | NB=1 FD=8 opt=[] seed=11 | TB PASS  mode=rand NB=1 FD=8  checks=181398 errors=0
+new_nb2_s11 | NB=2 FD=8 opt=[] seed=11 | TB PASS  mode=rand NB=2 FD=8  checks=172917 errors=0
+new_nb4_s11 | NB=4 FD=8 opt=[] seed=11 | TB PASS  mode=rand NB=4 FD=8  checks=184773 errors=0
+new_nb1_s12 | NB=1 FD=8 opt=[] seed=12 | TB PASS  mode=rand NB=1 FD=8  checks=121291 errors=0
+new_nb2_s12 | NB=2 FD=8 opt=[] seed=12 | TB PASS  mode=rand NB=2 FD=8  checks=155074 errors=0
+new_nb4_s12 | NB=4 FD=8 opt=[] seed=12 | TB PASS  mode=rand NB=4 FD=8  checks=141207 errors=0
+new_nb1_s13 | NB=1 FD=8 opt=[] seed=13 | TB PASS  mode=rand NB=1 FD=8  checks=168699 errors=0
+new_nb2_s13 | NB=2 FD=8 opt=[] seed=13 | TB PASS  mode=rand NB=2 FD=8  checks=150007 errors=0
+new_nb4_s13 | NB=4 FD=8 opt=[] seed=13 | TB PASS  mode=rand NB=4 FD=8  checks=138382 errors=0
+new_fd2 | NB=1 FD=2 opt=[] seed=21 | TB PASS  mode=rand NB=1 FD=2  checks=149926 errors=0
+new_fd4 | NB=1 FD=4 opt=[] seed=21 | TB PASS  mode=rand NB=1 FD=4  checks=96699 errors=0
+new_fd16 | NB=1 FD=16 opt=[] seed=21 | TB PASS  mode=rand NB=1 FD=16  checks=115149 errors=0
+new_w2r4b2_nb1 | NB=1 FD=8 opt=[.PARA_WFIFO_DEPTH(2),.PARA_RFIFO_DEPTH(4),.PARA_BFIFO_DEPTH(2)] seed=31 | TB PASS  mode=rand NB=1 FD=8  checks=222488 errors=0
+new_w2r4b2_nb2 | NB=2 FD=8 opt=[.PARA_WFIFO_DEPTH(2),.PARA_RFIFO_DEPTH(4),.PARA_BFIFO_DEPTH(2)] seed=32 | TB PASS  mode=rand NB=2 FD=8  checks=145957 errors=0
+new_w4r4b4_nb1 | NB=1 FD=8 opt=[.PARA_WFIFO_DEPTH(4),.PARA_RFIFO_DEPTH(4),.PARA_BFIFO_DEPTH(4)] seed=33 | TB PASS  mode=rand NB=1 FD=8  checks=128503 errors=0
+new_inc32_nb1 | NB=1 FD=8 opt=[.PARA_INC_WD(32)] seed=41 | TB PASS  mode=rand NB=1 FD=8  checks=79637 errors=0
+performance (perf mode), 3RD default:
+PERF  NB=1 FIFO_DEPTH=8
+  single write latency (AWVALID->BVALID)     : 3 cycles
+  single read  latency (ARVALID->RVALID)     : 5 cycles
+  W  256 x 1-beat INCR               :    259 cycles  (W beats   256, R beats     0)  W 0.988  R 0.000  tot 0.988 beats/cyc  max-outstanding AR 0 AW 2
+  W  64 x 16-beat INCR               :   1027 cycles  (W beats  1024, R beats     0)  W 0.997  R 0.000  tot 0.997 beats/cyc  max-outstanding AR 0 AW 2
+  W  4 x 256-beat INCR               :   1027 cycles  (W beats  1024, R beats     0)  W 0.997  R 0.000  tot 0.997 beats/cyc  max-outstanding AR 0 AW 2
+  R  256 x 1-beat INCR               :    261 cycles  (W beats     0, R beats   256)  W 0.000  R 0.981  tot 0.981 beats/cyc  max-outstanding AR 4 AW 0
+  R  64 x 16-beat INCR               :   1029 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.995  tot 0.995 beats/cyc  max-outstanding AR 6 AW 0
+  R  4 x 256-beat INCR               :   1029 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.995  tot 0.995 beats/cyc  max-outstanding AR 4 AW 0
+  RW 32 x 16-beat each, disjoint     :   1028 cycles  (W beats   512, R beats   512)  W 0.498  R 0.498  tot 0.996 beats/cyc  max-outstanding AR 6 AW 2
+  RW 128 x 1-beat each, disjoint     :    260 cycles  (W beats   128, R beats   128)  W 0.492  R 0.492  tot 0.985 beats/cyc  max-outstanding AR 6 AW 2
+  RW 32 x 16-beat, +1 word offset    :   1012 cycles  (W beats   496, R beats   512)  W 0.490  R 0.506  tot 0.996 beats/cyc  max-outstanding AR 6 AW 2
+  R  64 x 16-beat, RREADY 50%        :   2031 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.504  tot 0.504 beats/cyc  max-outstanding AR 6 AW 0
+  R  64 x 1-beat, RREADY 10%         :    871 cycles  (W beats     0, R beats    64)  W 0.000  R 0.073  tot 0.073 beats/cyc  max-outstanding AR 13 AW 0
+  R  32 x 16-beat, RREADY 10%        :   5224 cycles  (W beats     0, R beats   512)  W 0.000  R 0.098  tot 0.098 beats/cyc  max-outstanding AR 6 AW 0
+  R  4 x 256-beat, RREADY 10%        :  10271 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.100  tot 0.100 beats/cyc  max-outstanding AR 4 AW 0
+  W  256 x 1-beat, BREADY 50%        :    529 cycles  (W beats   256, R beats     0)  W 0.484  R 0.000  tot 0.484 beats/cyc  max-outstanding AR 0 AW 9
+TB PASS  mode=perf NB=1 FD=8  checks=58642 errors=0
+REGRESSION PASS

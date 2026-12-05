@@ -1,0 +1,24 @@
+PERF  NB=1 FIFO_DEPTH=8
+  single write latency (AWVALID->BVALID)     : 3 cycles
+  single read  latency (ARVALID->RVALID)     : 5 cycles
+  W  256 x 1-beat INCR               :    259 cycles  (W beats   256, R beats     0)  W 0.988  R 0.000  tot 0.988 beats/cyc  max-outstanding AR 0 AW 2
+  W  64 x 16-beat INCR               :   1027 cycles  (W beats  1024, R beats     0)  W 0.997  R 0.000  tot 0.997 beats/cyc  max-outstanding AR 0 AW 2
+  W  4 x 256-beat INCR               :   1027 cycles  (W beats  1024, R beats     0)  W 0.997  R 0.000  tot 0.997 beats/cyc  max-outstanding AR 0 AW 2
+  R  256 x 1-beat INCR               :    261 cycles  (W beats     0, R beats   256)  W 0.000  R 0.981  tot 0.981 beats/cyc  max-outstanding AR 4 AW 0
+  R  64 x 16-beat INCR               :   1029 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.995  tot 0.995 beats/cyc  max-outstanding AR 6 AW 0
+  R  4 x 256-beat INCR               :   1029 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.995  tot 0.995 beats/cyc  max-outstanding AR 4 AW 0
+  RW 32 x 16-beat each, disjoint     :   1028 cycles  (W beats   512, R beats   512)  W 0.498  R 0.498  tot 0.996 beats/cyc  max-outstanding AR 6 AW 2
+  RW 128 x 1-beat each, disjoint     :    260 cycles  (W beats   128, R beats   128)  W 0.492  R 0.492  tot 0.985 beats/cyc  max-outstanding AR 6 AW 2
+  RW 32 x 16-beat, +1 word offset    :   1012 cycles  (W beats   496, R beats   512)  W 0.490  R 0.506  tot 0.996 beats/cyc  max-outstanding AR 6 AW 2
+  R  64 x 16-beat, RREADY 50%        :   2046 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.500  tot 0.500 beats/cyc  max-outstanding AR 6 AW 0
+  R  64 x 1-beat, RREADY 10%         :    617 cycles  (W beats     0, R beats    64)  W 0.000  R 0.104  tot 0.104 beats/cyc  max-outstanding AR 13 AW 0
+  R  32 x 16-beat, RREADY 10%        :   5253 cycles  (W beats     0, R beats   512)  W 0.000  R 0.097  tot 0.097 beats/cyc  max-outstanding AR 6 AW 0
+  R  4 x 256-beat, RREADY 10%        :  10320 cycles  (W beats     0, R beats  1024)  W 0.000  R 0.099  tot 0.099 beats/cyc  max-outstanding AR 4 AW 0
+  W  256 x 1-beat, BREADY 50%        :    507 cycles  (W beats   256, R beats     0)  W 0.505  R 0.000  tot 0.505 beats/cyc  max-outstanding AR 0 AW 9
+  W  256 x 1-beat partial strobe     :    771 cycles  (W beats   256, R beats     0)  W 0.332  R 0.000  tot 0.332 beats/cyc  max-outstanding AR 0 AW 2
+  W  32 x 16-beat partial strobe     :   1539 cycles  (W beats   512, R beats     0)  W 0.333  R 0.000  tot 0.333 beats/cyc  max-outstanding AR 0 AW 2
+  RW 32 x 16-beat, writes partial    :   1795 cycles  (W beats   512, R beats   512)  W 0.285  R 0.285  tot 0.570 beats/cyc  max-outstanding AR 6 AW 2
+  RMW sequences started in the partial-strobe scenarios: 1280 (expected beats 1280)
+  single partial write latency (AWVALID->BVALID): 5 cycles
+TB PASS  mode=perf NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=65043 errors=0 rmw=1281 ce=0 ue=0
+C:/HQuan/102_MyGithub/AXI4-SRAM-CONTROLLER/AXI_SRAM_4TH/verification/tb_axi_sram4.sv:883: $finish called at 300055000 (1ps)
