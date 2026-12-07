@@ -420,6 +420,14 @@ module tb_axi_sram;
   always @(posedge clk) if (rst_n && !fault_en && !sfault_en && safe_flt && !flt_seen) begin
     flt_seen = 1; errors++; $display("[%0t] ERR safety flag without fault (src=%b)", $time, safe_src);
   end
+  // observation (4-state simulators only): cycles in which the sticky alarm flag is unknown after reset
+  int x_flt_cycles = 0;
+  always @(posedge clk) if (rst_n && $isunknown(safe_flt)) x_flt_cycles++;
+  // only bit 7 (ECC copy compare of not yet initialised data) may be unknown; any other source bit is an error
+  bit x_src_seen = 0;
+  always @(posedge clk) if (rst_n && !fault_en && !sfault_en && $isunknown(safe_src[6:0]) && !x_src_seen) begin
+    x_src_seen = 1; errors++; $display("[%0t] ERR safety source bit unknown (src=%b)", $time, safe_src);
+  end
   // stop a badly broken run early (mutation testing)
   always @(posedge clk) if (errors > 200 && !sfault_en) begin $display("TB FAIL aborted  errors=%0d", errors); $finish; end
 `ifdef CHECK_CRED
@@ -453,6 +461,30 @@ module tb_axi_sram;
     end
   endtask
 
+  // SRAM data bits must equal the reference memory after a completed run (catches corrupted write data or
+  // strobes that no later AXI read observes). Bank of word w inside this 4 KiB map: w % NB.
+  logic [DW-1:0] mem_snap [0:WORDS-1];
+  event ev_snap;
+  generate for (genvar g = 0; g < NB; g++) begin : g_snap
+    always @(ev_snap) for (int w = g; w < WORDS; w += NB) mem_snap[w] = g_sram[g].u_sram.mem[w][DW-1:0];
+  end endgenerate
+
+  task automatic check_mem(input string name);
+    logic [DW-1:0] e; int bad;
+    begin
+      -> ev_snap; #1;
+      bad = 0;
+      for (int w = 0; w < WORDS; w++) begin
+        for (int b = 0; b < SW; b++) e[b*8 +: 8] = ref_mem[w*SW + b];
+        checks++;
+        if (mem_snap[w] !== e) begin
+          bad++; errors++;
+          if (bad <= 3 && !sfault_en) $display("[%0t] ERR SRAM content word %0d: %h expected %h after %s", $time, w, mem_snap[w], e, name);
+        end
+      end
+    end
+  endtask
+
   // run current tables; returns when all responses are in (or timeout)
   task automatic run_tables(input string name, input bit verbose);
     longint t0; int to;
@@ -466,6 +498,7 @@ module tb_axi_sram;
       else if (to >= to_lim) begin errors++; $display("ERR TIMEOUT in %s (b %0d/%0d r %0d/%0d)", name, b_got, n_aw, r_got, n_rb); $display("TB FAIL aborted  timeout"); $finish; end
       aw_en = 0; w_en = 0; ar_en = 0;
       repeat (5) @(posedge clk);
+      if (!fault_en && !hung) check_mem(name);
       if (verbose) $display("  %-34s : %6d cycles  (W beats %5d, R beats %5d)  W %0.3f  R %0.3f  tot %0.3f beats/cyc  max-outstanding AR %0d AW %0d",
                     name, t_last - t_first + 1, n_wb, n_rb,
                     real'(n_wb) / real'(t_last - t_first + 1), real'(n_rb) / real'(t_last - t_first + 1),
@@ -714,7 +747,7 @@ module tb_axi_sram;
   // random site and time. dangerous = the scoreboard saw a wrong response/data/address or the run hung;
   // detected = o_safe_flt (or any source bit) was set. Reported per site.
   // ---------------------------------------------------------------------------------------------
-  localparam int NSITE = 36;
+  localparam int NSITE = 47;
   string site_name [0:NSITE-1];
   int s_n [0:NSITE-1]; int s_dang [0:NSITE-1]; int s_det_dang [0:NSITE-1]; int s_det_ben [0:NSITE-1]; int s_ben_und [0:NSITE-1];
   logic [127:0] ftmp; int fbit;
@@ -722,8 +755,48 @@ module tb_axi_sram;
   `define FLIPBIT(sig) begin ftmp = 128'(sig); fbit = $urandom % $bits(sig); ftmp[fbit] = ~ftmp[fbit]; sig = ftmp[$bits(sig)-1:0]; end
 
   int inj_cnt = 0; int inj_site = 0; bit injected, det_any;
-  always @(posedge clk) if (injected && (safe_flt || (|safe_src) || safe_ue)) det_any <= 1;
-  always @(posedge clk) if (inj_cnt > 0) begin inj_cnt <= inj_cnt - 1; if (inj_cnt == 1) inject(inj_site); end
+  int sf_early = 0;                         // cases with an alarm before their upset was applied
+  function automatic bit alarm_up;
+    alarm_up = (safe_flt === 1'b1) || (safe_ue === 1'b1) || ((|safe_src) === 1'b1);
+  endfunction
+  // det_any is written by this process only and the flags are sampled in the middle of the cycle. A detector
+  // clocked on the rising edge raced with the task that cleared det_any at that edge, so the sticky flag of
+  // one case was counted as the detection of the following cases.
+  always @(negedge clk) begin
+    if (!injected) det_any = 1'b0;
+    else if (alarm_up()) det_any = 1'b1;
+  end
+  // The upset is applied at a falling edge: every flop and checker then samples the same value at the next
+  // rising edge (an injection at the rising edge races with the DUT flops and can be overwritten unseen).
+  // the countdown also runs on the falling edge: the task writes inj_cnt on rising edges
+  always @(negedge clk) if (inj_cnt > 0) begin inj_cnt = inj_cnt - 1; if (inj_cnt == 0) inject_live(inj_site); end
+
+  // registers that are only used in particular cycles are hit in such a cycle
+  function automatic bit site_live(input int site);
+    case (site)
+      29, 46:     site_live = (u_dut.w_rmw_wr_now === 1'b1);
+      31, 45:     site_live = (u_dut.u_sram_ctrl.reg_rd_pending === 1'b1) || (u_dut.w_ph_rd === 1'b1);
+      32, 33, 44: site_live = (u_dut.u_sram_ctrl.reg_rd_pending === 1'b1);
+      default:    site_live = 1'b1;
+    endcase
+  endfunction
+
+  task automatic inject_live(input int site);
+    begin
+      @(negedge clk);
+      while (!site_live(site) && (aw_en || w_en || ar_en)) @(negedge clk);
+      if (site_live(site) && (aw_en || w_en || ar_en)) begin
+        if (alarm_up()) sf_early++;
+        inject(site);
+      end
+    end
+  endtask
+
+  // reg_rmw_bad is a flop only with ECC (a constant otherwise), so it is flipped from a guarded process
+  event ev_flip_bad;
+  generate if (ECC != 0 && RMWF == 0) begin : g_flip_bad
+    always @(ev_flip_bad) u_dut.u_sram_ctrl.reg_rmw_bad = ~u_dut.u_sram_ctrl.reg_rmw_bad;
+  end endgenerate
 
   task automatic inject(input int site);
     int e;
@@ -766,6 +839,17 @@ module tb_axi_sram;
         33: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_last)
         34: `FLIPBIT(u_dut.u_rfifo.reg_empty)
         35: `FLIPBIT(u_dut.u_wfifo.reg_full)
+        36: `FLIPBIT(u_dut.u_bfifo.rd_ptr)
+        37: `FLIPBIT(u_dut.u_bfifo.reg_empty)
+        38: `FLIPBIT(u_dut.g_ar_queue.u_arq.wr_ptr)
+        39: `FLIPBIT(u_dut.g_ar_queue.u_arq.reg_empty)
+        40: `FLIPBIT(u_dut.g_ar_queue.u_arq.reg_full)
+        41: `FLIPBIT(u_dut.u_rfifo.reg_full)
+        42: `FLIPBIT(u_dut.u_axbeat_wr.reg_err)
+        43: `FLIPBIT(u_dut.u_axbeat_rd.reg_err)
+        44: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_err)
+        45: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_bank)
+        46: -> ev_flip_bad;
         default: ;
       endcase
     end
@@ -781,22 +865,29 @@ module tb_axi_sram;
       site_name[24]="arb.toggle"; site_name[25]="rmw.ph_rd"; site_name[26]="rmw.ph_wr"; site_name[27]="credit"; site_name[28]="rd_pending";
       site_name[29]="rmw.reg_m"; site_name[30]="ue_acc"; site_name[31]="ret_achk"; site_name[32]="ret_id"; site_name[33]="ret_last";
       site_name[34]="rfifo.empty"; site_name[35]="wfifo.full";
+      site_name[36]="bfifo.rd_ptr"; site_name[37]="bfifo.empty"; site_name[38]="arq.wr_ptr"; site_name[39]="arq.empty";
+      site_name[40]="arq.full"; site_name[41]="rfifo.full"; site_name[42]="axw.err"; site_name[43]="axr.err";
+      site_name[44]="ret_err"; site_name[45]="ret_bank"; site_name[46]="rmw_bad";
       for (int i = 0; i < NSITE; i++) begin s_n[i] = 0; s_dang[i] = 0; s_det_dang[i] = 0; s_det_ben[i] = 0; s_ben_und[i] = 0; end
     end
   endtask
 
+  int sf_silent = 0;
   task automatic sfault_all(input int ncases);
     logic [AW-1:0] a; logic [LW-1:0] len; logic [2:0] sz; logic [1:0] bt; int n; int site, dly, e0;
-    int tot, dang, ddet, silent;
+    int tot, dang, ddet, silent, lo, hi;
     begin
+      // +SFLO=a +SFHI=b restrict the upsets to sites a..b (mutation test of one checker); default: all sites
+      if (!$value$plusargs("SFLO=%d", lo)) lo = 0;
+      if (!$value$plusargs("SFHI=%d", hi)) hi = NSITE - 1;
       $display("SFAULT NB=%0d ECC=%0d GRAN=%0d BWE=%0d RMWF=%0d ASIL=%0d cases=%0d", NB, ECC, GRAN, BWE, RMWF, `ASIL, ncases);
       init_site_names(); sfault_en = 1; to_lim = 3000; tot = 0; dang = 0; ddet = 0; silent = 0;
       for (int c = 0; c < ncases; c++) begin
-        site = c % NSITE;
+        site = lo + c % (hi - lo + 1);
         if (site == 3 && !(u_dut.PARA_AR_QUEUE_DEPTH > 0)) continue;
         max_gap = urand(0, 2); gap_pct_aw = urand(0, 30); gap_pct_w = urand(0, 30); gap_pct_ar = urand(0, 30);
         rdy_pct_b = urand(60, 100); rdy_pct_r = urand(60, 100);
-        hung = 0; injected = 0; det_any = 0; do_reset(); clear_tables(); e0 = errors;
+        hung = 0; injected = 0; do_reset(); clear_tables(); e0 = errors;
         // preload: writes everywhere
         n = urand(6, 12);
         for (int i = 0; i < n; i++) begin rand_burst(0, SRAM_BYTES, 0, a, len, sz, bt); if (len > 15) len = 15; add_write(a, len, sz, bt, urand(0,15), ($urandom % 3 != 0)); end
@@ -812,12 +903,13 @@ module tb_axi_sram;
         inj_site = site; inj_cnt = dly;
         run_tables("sfault", 0);
         repeat (6) @(posedge clk);
+        if (!injected) begin errors = e0; inj_cnt = 0; continue; end     // no live cycle in this run: not counted
         tot++; s_n[site]++;
         begin
           bit dangerous, detected;
           dangerous = (errors > e0) || hung;
           detected  = det_any;
-          if (dangerous) begin dang++; s_dang[site]++; if (detected) begin ddet++; s_det_dang[site]++; end else begin silent++; end end
+          if (dangerous) begin dang++; s_dang[site]++; if (detected) begin ddet++; s_det_dang[site]++; end else begin silent++; $display("  SILENT case %0d site %s", c, site_name[site]); end end
           else if (detected) s_det_ben[site]++; else s_ben_und[site]++;
         end
         errors = e0;      // the injected errors are the result of this experiment, not testbench failures
@@ -827,7 +919,101 @@ module tb_axi_sram;
       for (int i = 0; i < NSITE; i++) if (s_n[i] != 0)
         $display("  %-14s %5d %6d %8d %8d %8d", site_name[i], s_n[i], s_dang[i], s_det_dang[i], s_det_ben[i], s_ben_und[i]);
       $display("  TOTAL injections=%0d dangerous=%0d detected_dangerous=%0d silent=%0d  detection coverage of dangerous = %0.1f %%", tot, dang, ddet, silent, dang ? 100.0*ddet/dang : 100.0);
+      $display("  cases with an alarm before the injection: %0d", sf_early);
       sfault_en = 0; to_lim = 60000;
+      sf_silent = silent;
+    end
+  endtask
+
+  // ---------------------------------------------------------------------------------------------
+  // Directed tests of the two mechanisms that no flop upset reaches: the arbitration watchdog and the
+  // ECC encoder / decoder copy compare. Both need a force (force record: signal, reason and duration in
+  // sim/docs/verification_report.md).
+  // ---------------------------------------------------------------------------------------------
+  task automatic expect_t(input string id, input bit ok);
+    begin checks++; if (!ok) begin errors++; $display("[%0t] ERR check %s failed (src=%b flt=%b)", $time, id, safe_src, safe_flt); end
+          else $display("  check %-28s ok (src=%b)", id, safe_src); end
+  endtask
+
+  event ev_wdog, ev_wdog_done, ev_dupe, ev_dupe_done, ev_dupd, ev_dupd_done;
+
+  task automatic start_traffic(input bit reads);
+    logic [AW-1:0] a; logic [LW-1:0] len; logic [2:0] sz; logic [1:0] bt;
+    begin
+      do_reset(); clear_tables(); max_gap = 0; gap_pct_aw = 0; gap_pct_w = 0; gap_pct_ar = 0; rdy_pct_b = 100; rdy_pct_r = 100;
+      for (int i = 0; i < 24; i++) begin rand_burst(2048, SRAM_BYTES, 0, a, len, sz, bt); add_write(a, len, sz, bt, urand(0,15), 1); end
+      if (reads) for (int i = 0; i < 24; i++) begin rand_burst(0, 2048, 0, a, len, sz, bt); add_read(a, len, sz, bt, urand(0,15)); end
+      b_got = 0; r_got = 0; aw_idx = 0; w_idx = 0; ar_idx = 0; t_first_set = 0; aw_gap = 0; w_gap = 0; ar_gap = 0;
+      @(posedge clk); aw_en = 1; w_en = 1; ar_en = 1;
+      repeat (12) @(posedge clk);
+    end
+  endtask
+
+  generate if (`ASIL >= 1) begin : g_wdog_t
+    always @(ev_wdog) begin
+      start_traffic(1);
+      // "no source reads 1": bits 6/7 can be X at power-up in 4-state simulation (reported by the OBS line)
+      expect_t("WD-1 quiet before", safe_src[6:0] === 7'h00 && safe_src[7] !== 1'b1 && safe_flt !== 1'b1);
+      // shorter than the limit (PARA_SAFE_TMO = 64): no alarm
+      @(negedge clk); force u_dut.g_mon.u_safe_mon.i_progress = 1'b0;
+      repeat (32) @(negedge clk); release u_dut.g_mon.u_safe_mon.i_progress;
+      repeat (4) @(negedge clk);
+      expect_t("WD-2 short stall no alarm", safe_src[5] === 1'b0);
+      start_traffic(1);
+      // longer than the limit while requests are pending
+      @(negedge clk); force u_dut.g_mon.u_safe_mon.i_progress = 1'b0;
+      force u_dut.g_mon.u_safe_mon.i_req = 1'b1;
+      repeat (60) @(negedge clk);
+      expect_t("WD-3 not before the limit", safe_src[5] === 1'b0);
+      repeat (12) @(negedge clk);
+      release u_dut.g_mon.u_safe_mon.i_progress; release u_dut.g_mon.u_safe_mon.i_req;
+      expect_t("WD-4 source bit 5 set", safe_src[5] === 1'b1);
+      expect_t("WD-5 summary flag set", safe_flt === 1'b1);
+      repeat (20) @(negedge clk);
+      expect_t("WD-6 sticky after release", safe_src[5] === 1'b1 && safe_flt === 1'b1);
+      do_reset();
+      expect_t("WD-7 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      -> ev_wdog_done;
+    end
+  end endgenerate
+
+  generate if (`ASIL >= 2 && ECC != 0) begin : g_dup_t
+    always @(ev_dupe) begin
+      start_traffic(0);
+      expect_t("DUPE-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_enc.g_dup.g_grp[0].u_enc_s.o_chk = '0;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_enc.g_dup.g_grp[0].u_enc_s.o_chk;
+      repeat (4) @(negedge clk);
+      expect_t("DUPE-2 source bit 7 set", safe_src[7] === 1'b1);
+      expect_t("DUPE-3 summary flag set", safe_flt === 1'b1);
+      expect_t("DUPE-4 no other source", safe_src[6:0] === 7'h00);
+      do_reset();
+      expect_t("DUPE-5 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      -> ev_dupe_done;
+    end
+    always @(ev_dupd) begin
+      start_traffic(1);
+      expect_t("DUPD-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_dec.g_dup.g_grp[0].u_dec_s.i_chk = '0;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_dec.g_dup.g_grp[0].u_dec_s.i_chk;
+      repeat (4) @(negedge clk);
+      expect_t("DUPD-2 source bit 7 set", safe_src[7] === 1'b1);
+      expect_t("DUPD-3 summary flag set", safe_flt === 1'b1);
+      expect_t("DUPD-4 no other source", safe_src[6:0] === 7'h00);
+      do_reset();
+      expect_t("DUPD-5 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      -> ev_dupd_done;
+    end
+  end endgenerate
+
+  task automatic safety_directed;
+    begin
+      sfault_en = 1;       // alarms are expected here
+      if (`ASIL >= 1) begin -> ev_wdog; @(ev_wdog_done); end
+      if (`ASIL >= 2 && ECC != 0) begin -> ev_dupe; @(ev_dupe_done); -> ev_dupd; @(ev_dupd_done); end
+      sfault_en = 0; aw_en = 0; w_en = 0; ar_en = 0;
     end
   endtask
 
@@ -877,8 +1063,12 @@ module tb_axi_sram;
     if (mode == "perf") begin perf_all(); probe_rmw_latency(); end
     else if (mode == "fault") fault_all(rounds);
     else if (mode == "sfault") sfault_all(rounds);
+    else if (mode == "safety") safety_directed();
     else rand_all(rounds);
-    if (mode == "sfault") errors = 0;     // injection campaign is a measurement, not a pass/fail run
+    // pass rule of the campaign: no dangerous upset without an alarm at a safety level (level 0 only measures),
+    // and no alarm before an upset was applied (any level)
+    if (mode == "sfault") errors = ((`ASIL >= 1) ? sf_silent : 0) + sf_early;
+    if (x_flt_cycles != 0) $display("OBS o_safe_flt unknown (X) in %0d cycles", x_flt_cycles);
     $display("TB %s  mode=%s NB=%0d FD=%0d BWE=%0d RMWF=%0d ECC=%0d GRAN=%0d  checks=%0d errors=%0d rmw=%0d ce=%0d ue=%0d", (errors == 0) ? "PASS" : "FAIL", mode, NB, `FD, BWE, RMWF, ECC, GRAN, checks, errors, rmw_cnt, ce_cnt, ue_cnt);
     $finish;
   end

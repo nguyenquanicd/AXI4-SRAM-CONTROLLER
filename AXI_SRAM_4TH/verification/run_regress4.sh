@@ -25,6 +25,9 @@ asilD_nb2   rand  8 19 -DBWE=0 -DECC=1 -DGRAN=32 -DNB=2 -DASIL=2
 asilD_fd2   rand  8 20 -DBWE=0 -DECC=1 -DGRAN=32 -DFD=2 -DASIL=2
 perf_b0     perf  1 21 -DBWE=0 -DRMWF=0 -DECC=0
 perf_b0f    perf  1 22 -DBWE=0 -DRMWF=1 -DECC=0
+safety_a1   safety 1 41 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1
+safety_a2   safety 1 42 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2
+sfi_a2      sfault 376 31 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2
 CFG
 )
 run1() { n=$1; shift; r=$(./run4.sh "rg_$n" "$@" 2>&1 | grep -E "^TB |ERR|Assertion" | head -3 | tr '\n' ' '); echo "$n : $r" >> results/regress.txt; }

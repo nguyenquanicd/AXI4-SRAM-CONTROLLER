@@ -1,0 +1,212 @@
+SFAULT NB=1 ECC=1 GRAN=32 BWE=0 RMWF=0 ASIL=1 cases=1504
+  SILENT case 32 site ret_id
+  SILENT case 33 site ret_last
+  SILENT case 44 site ret_err
+  SILENT case 46 site rmw_bad
+  SILENT case 76 site rmw.reg_m
+  SILENT case 79 site ret_id
+  SILENT case 80 site ret_last
+  SILENT case 91 site ret_err
+  SILENT case 93 site rmw_bad
+  SILENT case 120 site rmw.ph_wr
+  SILENT case 123 site rmw.reg_m
+  SILENT case 126 site ret_id
+  SILENT case 127 site ret_last
+  SILENT case 138 site ret_err
+  SILENT case 140 site rmw_bad
+  SILENT case 173 site ret_id
+  SILENT case 174 site ret_last
+  SILENT case 185 site ret_err
+  SILENT case 187 site rmw_bad
+  SILENT case 217 site rmw.reg_m
+  SILENT case 220 site ret_id
+  SILENT case 221 site ret_last
+  SILENT case 232 site ret_err
+  SILENT case 234 site rmw_bad
+  SILENT case 264 site rmw.reg_m
+  SILENT case 267 site ret_id
+  SILENT case 268 site ret_last
+  SILENT case 279 site ret_err
+  SILENT case 281 site rmw_bad
+  SILENT case 308 site rmw.ph_wr
+  SILENT case 311 site rmw.reg_m
+  SILENT case 314 site ret_id
+  SILENT case 315 site ret_last
+  SILENT case 326 site ret_err
+  SILENT case 328 site rmw_bad
+  SILENT case 358 site rmw.reg_m
+  SILENT case 361 site ret_id
+  SILENT case 362 site ret_last
+  SILENT case 373 site ret_err
+  SILENT case 375 site rmw_bad
+  SILENT case 405 site rmw.reg_m
+  SILENT case 408 site ret_id
+  SILENT case 409 site ret_last
+  SILENT case 420 site ret_err
+  SILENT case 422 site rmw_bad
+  SILENT case 452 site rmw.reg_m
+  SILENT case 455 site ret_id
+  SILENT case 456 site ret_last
+  SILENT case 467 site ret_err
+  SILENT case 469 site rmw_bad
+  SILENT case 499 site rmw.reg_m
+  SILENT case 502 site ret_id
+  SILENT case 503 site ret_last
+  SILENT case 514 site ret_err
+  SILENT case 516 site rmw_bad
+  SILENT case 543 site rmw.ph_wr
+  SILENT case 546 site rmw.reg_m
+  SILENT case 549 site ret_id
+  SILENT case 550 site ret_last
+  SILENT case 561 site ret_err
+  SILENT case 563 site rmw_bad
+  SILENT case 590 site rmw.ph_wr
+  SILENT case 593 site rmw.reg_m
+  SILENT case 596 site ret_id
+  SILENT case 597 site ret_last
+  SILENT case 608 site ret_err
+  SILENT case 643 site ret_id
+  SILENT case 644 site ret_last
+  SILENT case 655 site ret_err
+  SILENT case 657 site rmw_bad
+  SILENT case 690 site ret_id
+  SILENT case 691 site ret_last
+  SILENT case 702 site ret_err
+  SILENT case 704 site rmw_bad
+  SILENT case 731 site rmw.ph_wr
+  SILENT case 734 site rmw.reg_m
+  SILENT case 737 site ret_id
+  SILENT case 738 site ret_last
+  SILENT case 749 site ret_err
+  SILENT case 751 site rmw_bad
+  SILENT case 777 site rmw.ph_rd
+  SILENT case 778 site rmw.ph_wr
+  SILENT case 781 site rmw.reg_m
+  SILENT case 784 site ret_id
+  SILENT case 785 site ret_last
+  SILENT case 796 site ret_err
+  SILENT case 798 site rmw_bad
+  SILENT case 824 site rmw.ph_rd
+  SILENT case 825 site rmw.ph_wr
+  SILENT case 831 site ret_id
+  SILENT case 832 site ret_last
+  SILENT case 843 site ret_err
+  SILENT case 845 site rmw_bad
+  SILENT case 872 site rmw.ph_wr
+  SILENT case 875 site rmw.reg_m
+  SILENT case 878 site ret_id
+  SILENT case 879 site ret_last
+  SILENT case 890 site ret_err
+  SILENT case 892 site rmw_bad
+  SILENT case 919 site rmw.ph_wr
+  SILENT case 922 site rmw.reg_m
+  SILENT case 925 site ret_id
+  SILENT case 926 site ret_last
+  SILENT case 937 site ret_err
+  SILENT case 939 site rmw_bad
+  SILENT case 972 site ret_id
+  SILENT case 973 site ret_last
+  SILENT case 984 site ret_err
+  SILENT case 986 site rmw_bad
+  SILENT case 1019 site ret_id
+  SILENT case 1020 site ret_last
+  SILENT case 1031 site ret_err
+  SILENT case 1033 site rmw_bad
+  SILENT case 1066 site ret_id
+  SILENT case 1067 site ret_last
+  SILENT case 1078 site ret_err
+  SILENT case 1080 site rmw_bad
+  SILENT case 1113 site ret_id
+  SILENT case 1114 site ret_last
+  SILENT case 1125 site ret_err
+  SILENT case 1127 site rmw_bad
+  SILENT case 1157 site rmw.reg_m
+  SILENT case 1160 site ret_id
+  SILENT case 1161 site ret_last
+  SILENT case 1172 site ret_err
+  SILENT case 1174 site rmw_bad
+  SILENT case 1201 site rmw.ph_wr
+  SILENT case 1204 site rmw.reg_m
+  SILENT case 1207 site ret_id
+  SILENT case 1208 site ret_last
+  SILENT case 1219 site ret_err
+  SILENT case 1221 site rmw_bad
+  SILENT case 1254 site ret_id
+  SILENT case 1255 site ret_last
+  SILENT case 1266 site ret_err
+  SILENT case 1268 site rmw_bad
+  SILENT case 1301 site ret_id
+  SILENT case 1302 site ret_last
+  SILENT case 1313 site ret_err
+  SILENT case 1315 site rmw_bad
+  SILENT case 1345 site rmw.reg_m
+  SILENT case 1348 site ret_id
+  SILENT case 1349 site ret_last
+  SILENT case 1360 site ret_err
+  SILENT case 1362 site rmw_bad
+  SILENT case 1389 site rmw.ph_wr
+  SILENT case 1392 site rmw.reg_m
+  SILENT case 1395 site ret_id
+  SILENT case 1396 site ret_last
+  SILENT case 1407 site ret_err
+  SILENT case 1409 site rmw_bad
+  SILENT case 1442 site ret_id
+  SILENT case 1443 site ret_last
+  SILENT case 1454 site ret_err
+  SILENT case 1456 site rmw_bad
+  SILENT case 1486 site rmw.reg_m
+  SILENT case 1489 site ret_id
+  SILENT case 1490 site ret_last
+  SILENT case 1501 site ret_err
+  SILENT case 1503 site rmw_bad
+  site             inj danger det.dang  det.ben   masked
+  wfifo.mem      32    6      6        17       9       
+  rfifo.mem      32    3      3        0        29      
+  bfifo.mem      32    0      0        0        32      
+  arq.mem        32    29     29       2        1       
+  wfifo.wr_ptr   32    32     32       0        0       
+  wfifo.rd_ptr   32    32     32       0        0       
+  rfifo.wr_ptr   32    32     32       0        0       
+  rfifo.rd_ptr   32    32     32       0        0       
+  bfifo.wr_ptr   32    32     32       0        0       
+  arq.rd_ptr     32    32     32       0        0       
+  wfifo.empty    32    15     15       17       0       
+  bfifo.full     32    30     30       2        0       
+  axw.addr       32    32     32       0        0       
+  axw.cnt        32    31     31       1        0       
+  axw.fm         32    19     19       13       0       
+  axw.id         32    32     32       0        0       
+  axw.last       32    32     32       0        0       
+  axw.hvalid     32    32     32       0        0       
+  axr.addr       32    30     30       2        0       
+  axr.cnt        32    32     32       0        0       
+  axr.fm         32    18     18       14       0       
+  axr.id         32    32     32       0        0       
+  axr.last       32    32     32       0        0       
+  axr.hvalid     32    32     32       0        0       
+  arb.toggle     32    0      0        0        32      
+  rmw.ph_rd      32    11     9        2        19      
+  rmw.ph_wr      32    15     4        0        17      
+  credit         32    1      1        31       0       
+  rd_pending     32    32     32       0        0       
+  rmw.reg_m      31    20     0        0        11      
+  ue_acc         32    32     32       0        0       
+  ret_achk       32    0      0        0        32      
+  ret_id         32    32     0        0        0       
+  ret_last       32    32     0        0        0       
+  rfifo.empty    32    19     19       13       0       
+  wfifo.full     32    14     14       18       0       
+  bfifo.rd_ptr   32    32     32       0        0       
+  bfifo.empty    32    32     32       0        0       
+  arq.wr_ptr     32    32     32       0        0       
+  arq.empty      32    31     31       1        0       
+  arq.full       32    26     26       6        0       
+  rfifo.full     32    21     21       11       0       
+  axw.err        32    32     32       0        0       
+  axr.err        32    32     32       0        0       
+  ret_err        32    32     0        0        0       
+  ret_bank       32    0      0        0        32      
+  rmw_bad        31    31     0        0        0       
+  TOTAL injections=1502 dangerous=1138 detected_dangerous=978 silent=160  detection coverage of dangerous = 85.9 %
+  cases with an alarm before the injection: 0
+TB FAIL  mode=sfault NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=3341057 errors=160 rmw=83647 ce=36 ue=18

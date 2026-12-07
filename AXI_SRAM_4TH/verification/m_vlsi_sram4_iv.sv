@@ -18,6 +18,7 @@ module m_vlsi_sram4 #(
 );
 `include "m_vlsi_ecc_func.svh"
   localparam N = PARA_GRAN + PARA_IDX_WD;
+  localparam LPARA_CBS = (PARA_CB > 0) ? PARA_CB : 1;   // select width stays legal when ECC is off
   localparam [2047:0] H = (PARA_ECC_EN != 0) ? f_ecc_hall(PARA_CB, N) : 2048'd0;
 
   logic [PARA_SDW-1:0] mem [0:WORDS-1];
@@ -38,8 +39,8 @@ module m_vlsi_sram4 #(
         for (int g = 0; g < PARA_NG; g++) begin
           c = '0;
           for (int i = 0; i < PARA_IDX_WD; i++)
-            if ((w >> i) & 1) c = c ^ H[16*(PARA_GRAN + i) +: PARA_CB];
-          r[PARA_DATA_WD + g*PARA_CB +: PARA_CB] = c;
+            if ((w >> i) & 1) c = c ^ H[16*(PARA_GRAN + i) +: LPARA_CBS];
+          r[PARA_DATA_WD + g*PARA_CB +: LPARA_CBS] = c;
         end
       end
       zero_word = r;
@@ -54,7 +55,7 @@ module m_vlsi_sram4 #(
       if (PARA_MGW == 1) m = '1;
       else if (PARA_ECC_EN != 0) begin
         m[g*PARA_GRAN +: PARA_GRAN] = '1;
-        m[PARA_DATA_WD + g*PARA_CB +: PARA_CB] = '1;
+        m[PARA_DATA_WD + g*PARA_CB +: LPARA_CBS] = '1;
       end else m[g*8 +: 8] = 8'hFF;
       gmask = m;
     end

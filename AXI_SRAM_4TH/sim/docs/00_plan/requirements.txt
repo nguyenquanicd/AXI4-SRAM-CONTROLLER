@@ -1,0 +1,63 @@
+# AI-generated draft, not reviewed or approved by an engineer.
+# Requirement inventory for AXI_SRAM_4TH, specification-only (DESIGN.md and README.md).
+# ID format: REQ-<DESIGN.md section>-<name>. REQ-TASK-* is given by the requester and is not in DESIGN.md.
+# The comment above each ID gives the source section and the requirement.
+
+# DESIGN.md 9.4, 6.1 (intent stated by the requester): level 1, no silent dangerous single-bit upset in any state element.
+REQ-9.4-SAFE-L1
+# DESIGN.md 9.4, 6.1 (intent stated by the requester): level 2, no silent dangerous single-bit upset in any state element.
+REQ-9.4-SAFE-L2
+# DESIGN.md 9.4: classes Dangerous (wrong response/data/SRAM address/strobe or hang), Detected, Silent.
+REQ-9.4-CLASS
+# DESIGN.md 6.3 bit 0, 5: uncorrectable ECC error sets o_safe_src[0] (level >= 1).
+REQ-6.3-SRC0
+# DESIGN.md 6.3 bit 1, 6.1: FIFO entry parity and FIFO pointer check or shadow (level >= 1).
+REQ-6.3-SRC1
+# DESIGN.md 6.3 bit 2, 6.1: AW/AR head-state parity (level >= 1).
+REQ-6.3-SRC2
+# DESIGN.md 6.3 bit 3, 4: RMW phase state illegal or UE accumulator complement broken (level >= 1).
+REQ-6.3-SRC3
+# DESIGN.md 6.3 bit 4, 4: read-credit invariant credit + R-FIFO count + pending == 2**RPW (level >= 1).
+REQ-6.3-SRC4
+# DESIGN.md 6.3 bit 5, 6.1: arbitration watchdog, limit PARA_SAFE_TMO + 1 cycles, inputs registered (level >= 1).
+REQ-6.3-SRC5
+# DESIGN.md 6.3 bit 6, 6.1: control-chain lockstep mismatch (level 2).
+REQ-6.3-SRC6
+# DESIGN.md 6.3 bit 7, 6.1, 7: duplicated ECC encoder/decoder registered compare (level 2).
+REQ-6.3-SRC7
+# DESIGN.md 6.1, 6.2: complement copies of reg_ue_acc, hvalid, err and the R-FIFO late err bit.
+REQ-6.2-COMPL
+# DESIGN.md 3, 6.1: o_safe_ce/o_safe_ue one-cycle pulses; o_safe_flt/o_safe_src sticky until reset; no false alarm.
+REQ-3-ALARM
+# DESIGN.md 2: check bits per code word 4/5/6/7/8/9 for GRAN+IDX <= 4/11/26/57/120/larger.
+REQ-2-CB
+# DESIGN.md 5: Hsiao odd-weight-column SEC-DED code with the word index in the code word.
+REQ-5-HSIAO
+# DESIGN.md 5: every single-bit data or check error is corrected.
+REQ-5-SBE
+# DESIGN.md 5: every double-bit error is flagged ue.
+REQ-5-DBE
+# DESIGN.md 5: every single-bit address error is flagged ue and aerr (aerr is a subset of ue).
+REQ-5-ADDR
+# DESIGN.md 5: read of a corrected word returns normally with o_safe_ce; uncorrectable returns SLVERR with o_safe_ue.
+REQ-5-RESP
+# DESIGN.md 4: partial beat definition, RMW phases c0/c1/c2, FAST mode, read-credit rules.
+REQ-4-RMW
+# DESIGN.md 4: only strobe groups with a strobe bit are written back; single-bit errors are scrubbed.
+REQ-4-TOUCH
+# DESIGN.md 4: uncorrectable touched word is not written back; the burst gets SLVERR on its single B.
+REQ-4-UESKIP
+# DESIGN.md 2, 9.1, 11: AXI4 INCR/FIXED/WRAP bursts, sizes, IDs, ordering, 4 KB increment range.
+REQ-2-AXI
+# DESIGN.md 2: PARA_NUM_BANKS parallel SRAM banks.
+REQ-2-BANK
+# DESIGN.md 2, 9.1: FIFO and AR-queue depths, back-pressure and stall stability.
+REQ-2-FIFO
+# DESIGN.md 3, 6.1: reset clears sticky flags and returns the bridge to idle.
+REQ-3-RESET
+# DESIGN.md 2, 11: illegal parameter combinations are rejected by initial $error at time 0.
+REQ-11-GUARD
+# DESIGN.md 8: ECC and safety levels add no cycles.
+REQ-8-NOCYC
+# Requester: line, branch and toggle coverage each above 90 % on the RTL (Verilator, union over configurations).
+REQ-TASK-COV

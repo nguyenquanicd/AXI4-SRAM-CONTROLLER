@@ -14,9 +14,10 @@ if s.count(o)!=1: sys.exit(1)
 open(p,'w').write(s.replace(o,n))
 PY
   iverilog -g2012 -o $d/sim.vvp -I $d -DCHECK_CRED "$@" $(grep -v '^//\|^+incdir' $d/filelist.f | sed "s#^#$d/#") $V/m_vlsi_sram4_iv.sv $V/tb_axi_sram4.sv > $d/comp.log 2>&1
-  r=$(vvp $d/sim.vvp +MODE=$mode +ROUNDS=$rounds +SEED=$seed | grep -E "^TB " | head -1)
+  r=$(vvp $d/sim.vvp +MODE=$mode +ROUNDS=$rounds +SEED=$seed $SF | grep -E "^TB " | head -1)
   case "$r" in *FAIL*) v=KILLED;; *PASS*) v=SURVIVED;; *) v="NO RESULT";; esac
-  echo "$n : $v   ($mode, $*)" >> $V/results/mutants.txt
+  case "$n:$v" in c*:SURVIVED) v="CONTROL PASS";; c*:KILLED) v="CONTROL FAIL";; esac
+  echo "$n : $v   ($mode $rounds ${SF:-} $*)" >> $V/results/mutants.txt
 }
 RMW="-DBWE=0 -DECC=0"; EC="-DBWE=0 -DECC=1 -DGRAN=32"; EB="-DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1"
 ( mut m01_merge_strobe_inverted m_vlsi_sram_ctrl.sv 'if (i_wr_wstrb[b]) begin' 'if (!i_wr_wstrb[b]) begin' rand 3 1 $RMW ) &
@@ -37,5 +38,25 @@ ED="-DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2"
 ( mut m13_hvalid_copy_wrong_set m_vlsi_axbeat.sv "reg_hvn <= w_hv_nx_n;" "reg_hvn <= w_hv_nx;" rand 3 13 $EB ) &
 ( mut m14_fifo_ptr_parity_wrong m_vlsi_fifo.sv "reg_pw   <= push_en ? ^(wr_ptr + 1'b1) : reg_pw;" "reg_pw   <= push_en ? ~^(wr_ptr + 1'b1) : reg_pw;" rand 3 14 $EB ) &
 ( mut m10_fifo_full_stuck_low m_vlsi_fifo.sv 'reg_full  <= w_one_space;' "reg_full  <= 1'b0;" rand 3 10 $RMW ) &
+wait
+# each of these removes one check of the return-path state: the injection campaign must report silent upsets
+E2="-DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1"; EN="-DBWE=0 -DECC=1 -DGRAN=32 -DNB=2 -DASIL=1"
+( SF="+SFLO=32 +SFHI=33"; mut m15_return_tag_check_removed m_vlsi_sram_ctrl.sv "assign w_tag_mm  = reg_rd_pending & (" "assign w_tag_mm  = 1'b0 & reg_rd_pending & (" sfault 32 15 $E2 ) &
+( SF="+SFLO=46 +SFHI=46"; mut m16_rmw_copy_compare_removed m_vlsi_sram_ctrl.sv "assign w_rmw_mm = i_rmw_wr_now & (" "assign w_rmw_mm = 1'b0 & i_rmw_wr_now & (" sfault 24 16 $E2 ) &
+wait
+( SF="+SFLO=45 +SFHI=45"; mut m17_return_bank_check_removed m_vlsi_sram_ctrl.sv "assign w_bank_mm = (reg_rd_pending | i_ph_rd) & (" "assign w_bank_mm = 1'b0 & (" sfault 80 17 $EN ) &
+( SF="+SFLO=32 +SFHI=33"; mut m18_return_alarm_not_connected m_vlsi_axi4_sram.sv "w_perr_rmw | w_perr_ue_acc | w_perr_ret)," "w_perr_rmw | w_perr_ue_acc)," sfault 32 18 $E2 ) &
+wait
+( SF="+SFLO=25 +SFHI=26"; mut m19_rmw_phase_copy_removed m_vlsi_rmw_ctl.sv "assign o_perr = (o_ph_rd & o_ph_wr) | ~(o_ph_rd ^ reg_ph_rdn) | ~(o_ph_wr ^ reg_ph_wrn);" "assign o_perr = (o_ph_rd & o_ph_wr);" sfault 48 19 $E2 ) &
+wait
+# without the head-valid qualification the lockstep compare sees uninitialised payload (unknown source bit 6)
+( mut m20_lockstep_compare_unqualified m_vlsi_axi4_sram.sv "(w_wh_valid & ({w_wh_addr" "(1'b1 & ({w_wh_addr" rand 3 20 $ED ) &
+wait
+# controls: the unchanged RTL (a replacement by the same text) must pass every targeted campaign used above
+K="assign w_rmw_mm = i_rmw_wr_now & ("
+( SF="+SFLO=32 +SFHI=33"; mut c1_control_tag_sites m_vlsi_sram_ctrl.sv "$K" "$K" sfault 32 15 $E2 ) &
+( SF="+SFLO=46 +SFHI=46"; mut c2_control_rmw_bad_site m_vlsi_sram_ctrl.sv "$K" "$K" sfault 24 16 $E2 ) &
+( SF="+SFLO=45 +SFHI=45"; mut c3_control_bank_site m_vlsi_sram_ctrl.sv "$K" "$K" sfault 80 17 $EN ) &
+( SF="+SFLO=25 +SFHI=26"; mut c4_control_phase_sites m_vlsi_sram_ctrl.sv "$K" "$K" sfault 48 19 $E2 ) &
 wait
 echo DONE >> $V/results/mutants.txt

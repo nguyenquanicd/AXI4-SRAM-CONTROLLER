@@ -1,0 +1,5 @@
+sf_a0 rc=0 SFAULT NB=1 ECC=1 GRAN=32 BWE=0 RMWF=0 ASIL=0 cases=288 TB PASS  mode=sfault NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=126313 errors=0 rmw=16093 ce=2 ue=4 
+sf_a1 rc=0 SFAULT NB=1 ECC=1 GRAN=32 BWE=0 RMWF=0 ASIL=1 cases=288 TB PASS  mode=sfault NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=126313 errors=0 rmw=16093 ce=2 ue=4 
+sf_a2 rc=0 SFAULT NB=1 ECC=1 GRAN=32 BWE=0 RMWF=0 ASIL=2 cases=288 TB PASS  mode=sfault NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=126313 errors=0 rmw=16093 ce=2 ue=4 
+sf_a2g8 rc=0 SFAULT NB=1 ECC=1 GRAN=8 BWE=1 RMWF=0 ASIL=2 cases=288 TB PASS  mode=sfault NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8  checks=125531 errors=0 rmw=0 ce=0 ue=7 
+DONE

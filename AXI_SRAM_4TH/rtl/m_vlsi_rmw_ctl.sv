@@ -17,10 +17,14 @@
 // write channel does not start a new beat while busy.
 // Both phase flags are control state (reset, one-hot); the sequence is the only
 // user, so no illegal state exists except ph_rd & ph_wr (checked by m_vlsi_safe_mon).
+// A single upset of one flag does not make that illegal state (it starts a false write or drops one), so
+// with PARA_SAFE (safety level >= 1) both flags have complementary copies behind explicit INV cells.
 //--------------------------------------
 
 module m_vlsi_rmw_ctl #(
-    parameter PARA_RMW_FAST = 0
+    parameter PARA_RMW_FAST = 0,
+    // 1: complementary copies of the phase flags (safety level >= 1)
+    parameter PARA_SAFE     = 0
 ) (
     input  logic i_clk,
     input  logic i_rst_n,
@@ -29,7 +33,7 @@ module m_vlsi_rmw_ctl #(
     output logic o_ph_wr,
     output logic o_wr_now,
     output logic o_busy,
-    output logic o_perr     // illegal phase state (both phase flags set)
+    output logic o_perr     // illegal phase state, or (PARA_SAFE) a phase flag differs from its copy
 );
 
   always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_phase
@@ -44,6 +48,31 @@ module m_vlsi_rmw_ctl #(
 
   assign o_wr_now = (PARA_RMW_FAST != 0) ? o_ph_rd : o_ph_wr;
   assign o_busy   = o_ph_rd | o_ph_wr;
-  assign o_perr   = o_ph_rd & o_ph_wr;
+  generate
+    if (PARA_SAFE != 0) begin : g_safe
+      logic w_ph_wr_nx;
+      logic w_ph_rd_nx_n;
+      logic w_ph_wr_nx_n;
+      logic reg_ph_rdn;
+      logic reg_ph_wrn;
+      assign w_ph_wr_nx = (PARA_RMW_FAST == 0) & o_ph_rd;
+      (* keep_hierarchy = "yes", dont_touch = "true" *)
+      VLSIT_CELL_INV u_inv_rd (.I(i_rmw_start), .ZN(w_ph_rd_nx_n));
+      (* keep_hierarchy = "yes", dont_touch = "true" *)
+      VLSIT_CELL_INV u_inv_wr (.I(w_ph_wr_nx), .ZN(w_ph_wr_nx_n));
+      always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_phase_n
+        if (!i_rst_n) begin
+          reg_ph_rdn <= 1'b1;
+          reg_ph_wrn <= 1'b1;
+        end else begin
+          reg_ph_rdn <= w_ph_rd_nx_n;
+          reg_ph_wrn <= w_ph_wr_nx_n;
+        end
+      end
+      assign o_perr = (o_ph_rd & o_ph_wr) | ~(o_ph_rd ^ reg_ph_rdn) | ~(o_ph_wr ^ reg_ph_wrn);
+    end else begin : g_nosafe
+      assign o_perr = o_ph_rd & o_ph_wr;
+    end
+  endgenerate
 
 endmodule : m_vlsi_rmw_ctl

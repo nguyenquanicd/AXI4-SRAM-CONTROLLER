@@ -11,6 +11,9 @@
 //  - RMW: the read of an rmw_start returns in the ph_rd cycle, is decoded/corrected,
 //    merged with the head W beat and written back (see m_vlsi_rmw_ctl).
 //  - the read return path (bank mux, decoder) is shared by normal reads and RMW reads.
+//  - PARA_SAFE (safety level >= 1): the state between issue and use that no other mechanism covers is
+//    checked: parity over the read-return tag {id, last, err} and over the return bank, complementary
+//    copies of the RMW merge register and of the RMW uncorrectable flag (o_ret_perr, registered).
 //--------------------------------------
 
 module m_vlsi_sram_ctrl #(
@@ -32,6 +35,8 @@ module m_vlsi_sram_ctrl #(
     parameter PARA_RMW_FAST  = 0,
     // 1: duplicated ECC encoder/decoder (kept hierarchy) with a registered output compare (ASIL-D)
     parameter PARA_DUP       = 0,
+    // 1: check the read-return tag and the RMW registers (safety level >= 1)
+    parameter PARA_SAFE      = 0,
     localparam LPARA_STRB_WD = PARA_DATA_WD / 8,
     localparam LPARA_BYTE_LSB = $clog2(PARA_DATA_WD / 8),
     localparam LPARA_BANK_WD = (PARA_NUM_BANKS <= 1) ? 1 : $clog2(PARA_NUM_BANKS),
@@ -82,7 +87,8 @@ module m_vlsi_sram_ctrl #(
     output logic                    o_ecc_ce,         // pulse: a single-bit error was corrected
     output logic                    o_ecc_ue,         // pulse: uncorrectable error found
     output logic [PARA_R_PTR_WD:0]  o_cred,           // free R-FIFO credits (for the invariant monitor)
-    output logic                    o_dup_err         // ECC encoder / decoder copy mismatch (registered)
+    output logic                    o_dup_err,        // ECC encoder / decoder copy mismatch (registered)
+    output logic                    o_ret_perr        // return tag / RMW register check failed (registered)
 );
 
   localparam [PARA_R_PTR_WD:0] LPARA_CRED_INIT = {1'b1, {PARA_R_PTR_WD{1'b0}}};
@@ -418,6 +424,72 @@ module m_vlsi_sram_ctrl #(
       reg_ret_achk <= w_ret_achk_n;
     end
   end
+
+  // ============================================================================
+  // Check of the state that only this module holds (safety level >= 1)
+  // ============================================================================
+  generate
+    if (PARA_SAFE != 0) begin : g_safe
+      logic                    reg_tag_par;
+      logic                    reg_bank_par_w;
+      logic                    reg_bank_par_r;
+      logic                    reg_bank_rmw;
+      logic                    reg_ret_perr;
+      logic                    w_tag_mm;
+      logic                    w_bank_mm;
+      logic                    w_rmw_mm;
+      // parity is taken from the sources, in front of the bank multiplexer (the select is late)
+      always_ff @(posedge i_clk) begin : p_ff_ret_par
+        if (i_rd_issue) begin
+          reg_tag_par <= ^{i_rd_id, i_rd_last, i_rd_err};
+        end
+        if (i_rd_issue | i_rmw_start) begin
+          reg_bank_par_w <= ^i_bank_sel_wr;
+          reg_bank_par_r <= ^i_bank_sel_rd;
+          reg_bank_rmw   <= i_rmw_start;
+        end
+      end
+      assign w_tag_mm  = reg_rd_pending & (^{reg_ret_id, reg_ret_last, reg_ret_err, reg_tag_par});
+      assign w_bank_mm = (reg_rd_pending | i_ph_rd) & ((^reg_ret_bank) ^ (reg_bank_rmw ? reg_bank_par_w : reg_bank_par_r));
+
+      // complementary copies of the merge register and of the uncorrectable flag; explicit INV cells so
+      // that synthesis cannot fold the copy back into the main flop
+      if (PARA_RMW_FAST == 0) begin : g_rmw_copy
+        logic [PARA_DATA_WD-1:0] w_merged_n;
+        logic [PARA_DATA_WD-1:0] reg_m_n;
+        logic                    w_ue_rel_n;
+        logic                    reg_rmw_bad_n;
+        for (genvar i = 0; i < PARA_DATA_WD; i++) begin : g_inv_m
+          (* keep_hierarchy = "yes", dont_touch = "true" *)
+          VLSIT_CELL_INV u_inv_m (.I(w_merged[i]), .ZN(w_merged_n[i]));
+        end
+        (* keep_hierarchy = "yes", dont_touch = "true" *)
+        VLSIT_CELL_INV u_inv_bad (.I(w_rmw_ue_rel), .ZN(w_ue_rel_n));
+        always_ff @(posedge i_clk) begin : p_ff_copy
+          if (i_ph_rd) begin
+            reg_m_n       <= w_merged_n;
+            reg_rmw_bad_n <= w_ue_rel_n;
+          end
+        end
+        // reg_rmw_bad exists only with ECC; without it the pair is not compared
+        assign w_rmw_mm = i_rmw_wr_now & ((|(~(reg_m ^ reg_m_n))) |
+                                          ((PARA_ECC_EN != 0) & ~(reg_rmw_bad ^ reg_rmw_bad_n)));
+      end else begin : g_no_rmw_copy
+        assign w_rmw_mm = 1'b0;
+      end
+
+      always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_ret_perr
+        if (!i_rst_n) begin
+          reg_ret_perr <= 1'b0;
+        end else begin
+          reg_ret_perr <= w_tag_mm | w_bank_mm | w_rmw_mm;
+        end
+      end
+      assign o_ret_perr = reg_ret_perr;
+    end else begin : g_nosafe
+      assign o_ret_perr = 1'b0;
+    end
+  endgenerate
 
   // ============================================================================
   // R-FIFO beat-credit counter
