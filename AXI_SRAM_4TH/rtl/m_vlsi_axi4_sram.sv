@@ -287,6 +287,9 @@ module m_vlsi_axi4_sram #(
       assign w_ar_len   = i_arlen;
       assign w_ar_size  = i_arsize;
       assign w_ar_burst = i_arburst;
+      // no queue, so no queue checker: the safety monitor must not see floating bits
+      assign w_perr_f[3] = 1'b0;
+      assign w_lerr_f[3] = 1'b0;
     end else begin : g_ar_queue
       logic                          aq_full;
       logic                          aq_empty;

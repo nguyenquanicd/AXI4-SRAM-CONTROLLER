@@ -26,10 +26,11 @@ lockstep shadows of the control chain, shadow FIFO pointers and a duplicated ECC
 
 | Item | Result |
 |---|---|
-| Regression (`run_regress4.sh`, Icarus) | 25/25 PASS |
-| Mutation test (`run_mutants4.sh`) | 20/20 mutants killed, 4/4 control runs pass |
+| Specification-derived campaign (`run_spec.sh`, Verilator; 24 obligations written from the behaviour specification only) | **22 PASS, 2 FAIL at level 2** (SP-13, SP-17: some upsets not reported by lockstep, no wrong result seen; engineer decision open) |
+| Regression (`run_regress4.sh`, Icarus) | 39/39 PASS, plus identical handshake trace without ECC and at levels 0/1/2 |
+| Mutation test (`run_mutants4.sh`) | 21/21 mutants killed, 4/4 control runs pass |
 | ECC unit tests (`tb_ecc.sv`, `tb_ecc_func.sv`) | 188 600 and 121 192 checks, 0 errors |
-| Code coverage (`run_cov4.sh`, Verilator, without fault / force runs) | line 99.0 %, branch 98.2 %, toggle 95.4 % |
+| Code coverage (`run_cov4.sh`, Verilator, without fault / force runs) | line 99.0 %, branch 98.2 %, toggle 95.7 % |
 | Fault injection, single-bit upsets at 47 sites, dangerous ones detected | level 0: 18/1138 (1.6 %); level 1: 3367/3367; level 2: 3347/3347 (three configurations each) |
 | Random power-up (6 configurations) | PASS, no false alarm |
 | Latency / throughput | write 3, read 5 cycles, partial write 5 (FAST 4); streams ≈ 1 beat/cycle, partial-write stream 0.333 (FAST 0.5); ECC and safety levels add no cycles |
@@ -43,9 +44,9 @@ detection-latency (FTTI) analysis, no real-library STA, single-point single-bit 
 | Path | Content |
 |---|---|
 | `rtl/` | 13 SystemVerilog files, 1 header (`m_vlsi_ecc_func.svh`), `filelist.f` (top: `m_vlsi_axi4_sram`) |
-| `verification/` | testbench (`tb_axi_sram4.sv`, modes `rand`/`perf`/`fault`/`safety`/`sfault`), SRAM model, scripts, `results/` |
+| `verification/` | testbench (`tb_axi_sram4.sv`, modes `rand`/`perf`/`fault`/`safety`/`sfault`/`rstphase`/`spec`), SRAM model, scripts, `results/` |
 | `doc/DESIGN.md` | design description: parameters, RMW, ECC, safety, timing, verification, limits |
-| `doc/BUG_FIX_REPORT.md` | every defect found and fixed (F1–F26) and what was not fixed |
+| `doc/BUG_FIX_REPORT.md` | every defect found and fixed (F1–F27) and what was not fixed |
 | `sim/` | verification report ([sim/docs/verification_report.md](sim/docs/verification_report.md)), plan, integrity hold, evidence |
 
 ## Quick start
@@ -55,6 +56,7 @@ Tools used: Icarus Verilog (`iverilog`, `vvp`), Verilator (coverage, fault campa
 ```sh
 cd verification
 ./run4.sh t1 rand 10 7 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2   # one run
+./run_spec.sh                                               # specification-derived campaign -> results/spec/
 ./run_regress4.sh                                           # full regression -> results/regress.txt
 ./run_mutants4.sh                                           # mutation test   -> results/mutants.txt
 ./run_cov4.sh                                               # coverage + fault campaigns -> results/cov/
@@ -62,7 +64,7 @@ cd verification
 
 ## Known limits
 
-* 64-bit data is not available at safety levels 1 and 2 (depth budget could not be confirmed); at level 0 it is synthesised but was not simulated at system level (the testbench is 32-bit).
+* 64-bit data is not available at safety levels 1 and 2 (depth budget could not be confirmed); at level 0 it is simulated by the specification campaign only (`-DDWID=64`).
 * The sticky alarm `o_safe_flt` has no clear input (reset only).
 * 2-bank safety configurations: 19 logic levels in the flat depth proxy (budget 18), to be settled by STA.
 * Level 2, 4-state simulation: `o_safe_src[7]` can be unknown for a few cycles after power-up (simulation only, DESIGN.md section 11).

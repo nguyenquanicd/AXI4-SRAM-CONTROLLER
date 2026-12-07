@@ -49,3 +49,9 @@ Owner of that review: not assigned.
 The campaign has 47 hand-picked sites and does not enumerate every flop (checker, parity, complement and
 shadow flops are not injected). Evidence of the diagnosis: `runs/diag_20261207/`; of the check of the
 testbench against the old RTL: `runs/qual_20261207/`.
+
+## After the specification-derived campaign (2026-12-08)
+A test plan and expected alarm sources written from the behaviour specification only were run
+(`docs/verification_report.md` 4.0). 22 of 24 obligations pass. SP-13 and SP-17 **fail at level 2** (some
+upsets not reported by lockstep; no wrong result observed) and the expected values were not changed. The
+campaign also found F27 (safety outputs undriven without the AR queue), now fixed. The hold stays.

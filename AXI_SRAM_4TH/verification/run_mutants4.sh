@@ -52,6 +52,9 @@ wait
 # without the head-valid qualification the lockstep compare sees uninitialised payload (unknown source bit 6)
 ( mut m20_lockstep_compare_unqualified m_vlsi_axi4_sram.sv "(w_wh_valid & ({w_wh_addr" "(1'b1 & ({w_wh_addr" rand 3 20 $ED ) &
 wait
+# without the tie-off the safety monitor sees floating bits when there is no AR queue
+( mut m21_arq0_checker_bits_floating m_vlsi_axi4_sram.sv "assign w_perr_f[3] = 1'b0;" "" rand 3 21 $ED -DARQ0 ) &
+wait
 # controls: the unchanged RTL (a replacement by the same text) must pass every targeted campaign used above
 K="assign w_rmw_mm = i_rmw_wr_now & ("
 ( SF="+SFLO=32 +SFHI=33"; mut c1_control_tag_sites m_vlsi_sram_ctrl.sv "$K" "$K" sfault 32 15 $E2 ) &

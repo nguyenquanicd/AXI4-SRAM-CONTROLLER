@@ -22,5 +22,20 @@ asilD_fd2 : TB PASS  mode=rand NB=1 FD=2 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=1345
 safety_a1 : TB PASS  mode=safety NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=235 errors=0 rmw=0 ce=0 ue=0 
 perf_b0f : TB PASS  mode=perf NB=1 FD=8 BWE=0 RMWF=1 ECC=0 GRAN=32  checks=79932 errors=0 rmw=1281 ce=0 ue=0 
 safety_a2 : TB PASS  mode=safety NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=397 errors=0 rmw=0 ce=0 ue=0 
+rp_fast : TB PASS  mode=rstphase NB=1 FD=8 BWE=0 RMWF=1 ECC=0 GRAN=32  checks=68890 errors=0 rmw=2205 ce=0 ue=0 
+rp_qm : TB PASS  mode=rstphase NB=1 FD=8 BWE=0 RMWF=0 ECC=0 GRAN=32  checks=91820 errors=0 rmw=2184 ce=0 ue=0 
 sfi_a2 : TB PASS  mode=sfault NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=833589 errors=0 rmw=20633 ce=10 ue=2 
+fd4_a1 : TB PASS  mode=rand NB=1 FD=4 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=185730 errors=0 rmw=2774 ce=0 ue=0 
+nb4_a2 : TB PASS  mode=rand NB=4 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=101985 errors=0 rmw=1821 ce=0 ue=0 
+rp_a2 : TB PASS  mode=rstphase NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=92836 errors=0 rmw=2436 ce=0 ue=0 
+arq0_a0 : TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=0 GRAN=32  checks=144174 errors=0 rmw=1815 ce=0 ue=0 
+arq0_a2 : TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=118255 errors=0 rmw=3003 ce=0 ue=0 
+sfi_arq0 : TB PASS  mode=sfault NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=758058 errors=0 rmw=18121 ce=12 ue=3 
+safety_t17 : TB PASS  mode=safety NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=289 errors=0 rmw=0 ce=0 ue=0 
+safety_t200 : TB PASS  mode=safety NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=705 errors=0 rmw=0 ce=0 ue=0 
+trace_noecc : TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=0 GRAN=32  checks=114823 errors=0 rmw=2217 ce=0 ue=0 
+trace_ecc_l0 : TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=114823 errors=0 rmw=2217 ce=0 ue=0 
+trace_ecc_l1 : TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=114823 errors=0 rmw=2217 ce=0 ue=0 
+trace_ecc_l2 : TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=114823 errors=0 rmw=2217 ce=0 ue=0 
+cycle_equiv : TB PASS 26633 trace lines, noecc vs ecc_l0 / ecc_l1 / ecc_l2
 DONE

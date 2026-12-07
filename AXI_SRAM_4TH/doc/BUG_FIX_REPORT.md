@@ -2,7 +2,7 @@
 
 Scope: every defect found and corrected while building `AXI_SRAM_4TH` from `AXI_SRAM_3RD`
 (RMW, ECC, ASIL-B/D mechanisms), including defects of the testbench and of the measurement
-flow. IDs F1–F26 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
+flow. IDs F1–F27 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
 not changed (its own findings are in `../../AXI_SRAM_3RD/REVIEW.md`).
 
 > **Correction (2026-12-07).** The first issue of this report (merged in PR #1) stated 155/155 and
@@ -10,8 +10,8 @@ not changed (its own findings are in `../../AXI_SRAM_3RD/REVIEW.md`).
 > sampling edge, never compared the stored data and could carry a detection over from one case to the
 > next; the RTL had unprotected registers and a level-2 false alarm. Section 6 lists these defects.
 
-Evidence: `verification/results/regress.txt` (25/25 PASS), `mutants.txt` (20/20 killed, 4 controls
-pass), `results/cov/` (coverage and fault campaigns), `tb_ecc.log`, `perf_*.log`. The
+Evidence: `verification/results/regress.txt` (39/39 PASS), `mutants.txt` (21/21 killed, 4 controls
+pass), `results/spec/` (specification-derived campaign: 22 of 24 obligations pass), `results/cov/` (coverage and fault campaigns), `tb_ecc.log`, `perf_*.log`. The
 `sfault_final_*.log` files are the original, invalid evidence, kept as history. Depth figures are a
 yosys/abc proxy, not STA (DESIGN.md section 7).
 
@@ -87,6 +87,7 @@ proxy is noisy (±2 levels), so these are not STA results.
 | F24 | Watchdog and ECC copy compare never raised | No stimulus can reach them | Directed tests with `force` (`safety` mode) | `safety_*` runs |
 | F25 | Verilator rejected the SRAM model with ECC off | Zero-width part-select | Width kept ≥ 1 | build |
 | F26 | **False safety fault after reset** at level 2 (random power-up) | Lockstep compared the resetless payload of an invalid head | Compare payload and bank selects only while the head is valid (`m_vlsi_axi4_sram.sv`) | `pu_*` runs; mutant `m20` |
+| F27 | `o_safe_src[1]`, `o_safe_src[6]` and `o_safe_flt` unknown (X) with `PARA_AR_QUEUE_DEPTH=0` at levels 1 and 2 (present in `main`) | The error nets of the AR queue checker (`w_perr_f[3]`, `w_lerr_f[3]`) had no driver when the queue is not built | Tie both to 0 in `g_ar_direct` (`m_vlsi_axi4_sram.sv`) | `arq0_*`, `sfi_arq0` runs; `s2_arq0` of the specification campaign; mutant `m21` |
 
 Campaign on the corrected RTL: level 1 3367 of 3367 and level 2 3347 of 3347 dangerous upsets
 detected (47 sites, three configurations each); level 0 18 of 1138. The same testbench on the PR #1

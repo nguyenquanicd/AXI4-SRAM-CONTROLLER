@@ -52,3 +52,4 @@ vcst_*
 # AXI_SRAM_4TH coverage campaign: the databases and raw logs are large; summaries and site tables are kept
 AXI_SRAM_4TH/verification/results/cov/*.dat
 AXI_SRAM_4TH/verification/results/cov/*.log
+AXI_SRAM_4TH/verification/results/spec/*.log

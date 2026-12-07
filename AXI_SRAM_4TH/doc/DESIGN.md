@@ -202,11 +202,15 @@ Tools: Icarus Verilog 14 devel (regression, mutants), Verilator 5.053 devel (cov
 | `fault` | single/double-bit faults in the SRAM words, address fault; exact counting of `o_safe_ce`/`o_safe_ue`; scrub, skip-on-UE and multi-beat RMW bursts over faulty words |
 | `safety` | directed tests of the arbitration watchdog and of the ECC copy compare (use `force`) |
 | `sfault` | single-bit upsets in RTL state (section 9.4) |
+| `rstphase` | reset applied in each phase of a read-modify-write, then new traffic |
+| `spec` | obligations of the specification-derived test plan (section 9.7; `tb_spec_tests.svh`) |
 
 ### 9.2 Regression (`run_regress4.sh`, Icarus)
 
 | Run | Result | Checks | Errors | RMW beats | CE / UE pulses |
 |---|---|---|---|---|---|
+| arq0_a0: rand, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=0 GRAN=32, no AR queue | PASS | 144174 | 0 | 1815 | 0 / 0 |
+| arq0_a2: rand, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32, no AR queue | PASS | 118255 | 0 | 3003 | 0 / 0 |
 | asilB_e32: rand, level B, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 123273 | 0 | 2127 | 0 / 0 |
 | asilB_e32_f: fault, level B, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 180987 | 0 | 4093 | 4485 / 3296 |
 | asilB_e8: rand, level B, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 132511 | 0 | 0 | 0 / 0 |
@@ -226,14 +230,28 @@ Tools: Icarus Verilog 14 devel (regression, mutants), Verilator 5.053 devel (cov
 | e32_nb2: rand, level QM, NB=2 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 118150 | 0 | 2010 | 0 / 0 |
 | e8: rand, level QM, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 134989 | 0 | 0 | 0 / 0 |
 | e8_f: fault, level QM, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=1 GRAN=8 | PASS | 162643 | 0 | 0 | 3975 / 2585 |
+| fd4_a1: rand, level B, NB=1 FD=4 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 185730 | 0 | 2774 | 0 / 0 |
+| nb4_a2: rand, level D, NB=4 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 101985 | 0 | 1821 | 0 / 0 |
 | perf_b0: perf, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 82451 | 0 | 1281 | 0 / 0 |
 | perf_b0f: perf, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=1 ECC=0 GRAN=32 | PASS | 79932 | 0 | 1281 | 0 / 0 |
 | qm_def: rand, level QM, NB=1 FD=8 BYTE_WE=1 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 127921 | 0 | 0 | 0 / 0 |
+| rp_a2: rstphase, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 92836 | 0 | 2436 | 0 / 0 |
+| rp_fast: rstphase, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=1 ECC=0 GRAN=32 | PASS | 68890 | 0 | 2205 | 0 / 0 |
+| rp_qm: rstphase, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 91820 | 0 | 2184 | 0 / 0 |
 | safety_a1: safety, level B, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 235 | 0 | 0 | 0 / 0 |
 | safety_a2: safety, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 397 | 0 | 0 | 0 / 0 |
+| safety_t17: safety, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32, SAFE_TMO=17 | PASS | 289 | 0 | 0 | 0 / 0 |
+| safety_t200: safety, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32, SAFE_TMO=200 | PASS | 705 | 0 | 0 | 0 / 0 |
 | sfi_a2: sfault, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 833589 | 0 | 20633 | 10 / 2 |
+| sfi_arq0: sfault, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32, no AR queue | PASS | 758058 | 0 | 18121 | 12 / 3 |
+| trace_ecc_l0: rand, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 114823 | 0 | 2217 | 0 / 0 |
+| trace_ecc_l1: rand, level B, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 114823 | 0 | 2217 | 0 / 0 |
+| trace_ecc_l2: rand, level D, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=1 GRAN=32 | PASS | 114823 | 0 | 2217 | 0 / 0 |
+| trace_noecc: rand, level QM, NB=1 FD=8 BYTE_WE=0 RMW_FAST=0 ECC=0 GRAN=32 | PASS | 114823 | 0 | 2217 | 0 / 0 |
 
-25 of 25 runs PASS.
+39 of 39 runs PASS.
+
+Cycle equivalence: the handshake and SRAM-access trace of one seed is compared between the builds without ECC and with ECC at levels 0, 1 and 2 (`trace_*`): PASS, 26633 trace lines.
 
 ECC unit tests: `tb_ecc.sv` (188 600 checks: single, double and single-address-bit errors of six D/A pairs) and `tb_ecc_func.sv` (121 192 checks: properties of the code matrix for 8 to 64 data bits and 1 to 16 address bits), both without errors.
 
@@ -263,8 +281,9 @@ Random power-up (`pu_*` runs of `run_cov4.sh`: every uninitialised flop starts a
 | m18_return_alarm_not_connected | KILLED | sfault 32 +SFLO=32 +SFHI=33 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1 |
 | m19_rmw_phase_copy_removed | KILLED | sfault 48 +SFLO=25 +SFHI=26 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1 |
 | m20_lockstep_compare_unqualified | KILLED | rand 3 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 |
+| m21_arq0_checker_bits_floating | KILLED | rand 3 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DARQ0 |
 
-20 of 20 mutants killed. 4 of 4 control runs (unchanged RTL under the targeted fault campaigns) pass, so those kills come from the removed check.
+21 of 21 mutants killed. 4 of 4 control runs (unchanged RTL under the targeted fault campaigns) pass, so those kills come from the removed check.
 
 ### 9.4 Fault-injection campaign (`sfault`)
 
@@ -286,7 +305,7 @@ Per-site tables: `results/cov/sf_*.sites.txt`.
 
 ### 9.5 What this does and does not show
 
-* The ratio is over **single-point, single-bit upsets of the 47 enumerated state sites, sampled per site** (not weighted by flop count or failure rate). The sites are chosen by hand and are **not every flop**: checker flops, parity and complement copies and the shadow copies are not among them. 0 silent in about 3 300 dangerous injections per level bounds the silent fraction of **this population** at about 0.1 % (95 %, rule of three); it says nothing about state outside the list. The campaign was written by the same author as the checks it measures.
+* The ratio is over **single-point, single-bit upsets of the 47 enumerated state sites, sampled per site** (not weighted by flop count or failure rate). The sites are chosen by hand and are **not every flop**: checker flops, parity and complement copies and the shadow copies are not among them (section 9.7 flips many of the copies and shadows, not all). 0 silent in about 3 300 dangerous injections per level bounds the silent fraction of **this population** at about 0.1 % (95 %, rule of three); it says nothing about state outside the list. The campaign was written by the same author as the checks it measures.
 * *Detected* is not *detected before the error left the interface*: **detection latency and the fault-tolerant time interval were not analysed.**
 * Not modelled: transient faults on combinational nodes, multiple-point faults, common-cause faults between main and shadow, faults of the checkers themselves (latent-fault metric), clock/reset faults, faults in the SRAM macro periphery beyond what ECC covers.
 * No SPFM, LFM or PMHF value is derived. ISO 26262 targets for orientation: SPFM ≥ 90 % (ASIL-B) / ≥ 99 % (ASIL-D); LFM ≥ 60 % / ≥ 90 %; PMHF < 100 FIT / < 10 FIT. Computing them needs failure rates, a cell-level safety analysis of the final netlist, latent-fault analysis and the system context.
@@ -299,9 +318,19 @@ Union by RTL source point over all configurations and instances; nothing exclude
 |---|---|---|
 | Line | **99.0 %** (97 of 98) | 100 % (98 of 98) |
 | Branch | **98.2 %** (108 of 110) | 100 % (110 of 110) |
-| Toggle | **95.4 %** (7590 of 7952) | 97.9 % (7785 of 7952) |
+| Toggle | **95.7 %** (8497 of 8878) | 97.9 % (8691 of 8878) |
 
 The one line and two branches missed without forcing are the watchdog time-out in `m_vlsi_safe_mon.sv`. Line coverage is above 90 % because of `tb_ecc_func.sv`, which executes the code-matrix functions that the RTL only runs at elaboration; without it line coverage is 88.8 %. Functional coverage was not measured.
+
+### 9.7 Specification-derived campaign (`run_spec.sh`, Verilator)
+
+A second agent, which read only a behaviour extract of sections 2 to 6 of this document, wrote 24 obligations and the expected alarm source of each fault class ([../sim/docs/00_plan/spec_testplan.md](../sim/docs/00_plan/spec_testplan.md), `verification/spec_expected.svh`, included unchanged). The stimulus and the binding to internal state were coded by the author who knows the RTL. 26 build configurations.
+
+* **22 obligations PASS**, including the random-traffic runs (23 of 23, 6591 to 6890 bursts each).
+* **SP-13 and SP-17 FAIL at level 2.** An upset of the read or write beat counter (main or shadow) while the head is on its last beat is not reported by the lockstep compare (main side: head parity still reports it); in a few cases an upset of the shadow arbiter toggle that is never used again is not reported. No wrong result was observed in any of these cases. The specification does not say which head fields lockstep compares: **an engineer must decide** whether this is a design gap or an expectation to change.
+* No upset of this campaign gave a wrong result without an alarm.
+
+Where its stimulus is narrower than the plan, and the full table: [../sim/docs/verification_report.md](../sim/docs/verification_report.md) sections 4.0 and 4.3.
 
 ## 10. Fixed points (bugs found and corrected, including in the testbench)
 
@@ -335,18 +364,19 @@ Detailed per-fix account (symptom, root cause, files, evidence) and the list of 
 | F24 | Testbench gap | The arbitration watchdog (`o_safe_src[5]`) and the ECC copy compare (`o_safe_src[7]`) were never raised by any run | Directed tests with `force` (mode `safety`; force record in the verification report) | toggle coverage |
 | F25 | SRAM model | Zero-width part-select with ECC off rejected by Verilator | Select width kept ≥ 1 | Verilator build |
 | F26 | Safety, level 2 (escaped to `main`, PR #1) | The lockstep compare included the head payload and bank selects of an **invalid** head. These flops have no reset, so main and shadow power up with unrelated values: `o_safe_src[6]` / `o_safe_flt` set on the first cycle after reset (4 of 4 random power-up seeds), a false safety fault | Compare them only while the head is valid; regression now runs random power-up (`pu_*` in `run_cov4.sh`) and rejects an unknown source bit 6..0 | alarm-before-injection check of the repaired campaign |
+| F27 | Safety, level ≥ 1 with `PARA_AR_QUEUE_DEPTH=0` (present in `main`) | The error nets of the AR queue checker had no driver when the queue is not built: `o_safe_src[1]`, `[6]` and `o_safe_flt` were unknown in simulation, and their value in a netlist would be the synthesis tool's choice | Tie both nets to 0 in that generate branch | specification-derived campaign configuration without the AR queue; verilator `UNDRIVEN` lint |
 
 ## 11. Limits and open items
 
 1. Indicative only (section 9.5): no certification evidence, no FMEDA on failure rates, no detection-latency / FTTI analysis.
 2. Depth figures are a yosys/abc proxy, not STA; they vary ±2 levels with the netlist. A real library flow must be re-checked, especially at ASIL-D with `dont_touch` shadows. **The 2-bank safety configurations measure 19 levels in the flat flow (budget 18, section 7): open until STA.**
 3. The depth of the shadow paths was measured with the kept-hierarchy flow (section 7), still a yosys proxy; a library flow with `dont_touch` shadows must repeat it.
-4. Levels 1 and 2: no silent injection in the campaigns of section 9.4. State outside the 47 listed sites, multi-point faults and checker faults may still escape (section 9.5). Level 0 has no protection (1.6 % of dangerous upsets detected, by ECC).
+4. Levels 1 and 2: no silent injection in the campaigns of sections 9.4 and 9.7. At level 2, section 9.7 leaves two obligations failing (SP-13, SP-17: some upsets not reported by lockstep). State outside the injected sites, multi-point faults and checker faults may still escape (section 9.5). Level 0 has no protection (1.6 % of dangerous upsets detected, by ECC).
 5. The sticky flag has no clear input. The watchdog and credit checks are not periodically self-tested (no latent-fault coverage).
 6. `PARA_RMW_FAST=1` with ECC, `PARA_SAFETY_LEVEL>0` without ECC and `PARA_SAFETY_LEVEL>0` with `PARA_ECC_GRAN>32` and `PARA_SAFETY_LEVEL>0` with `PARA_DATA_WD>32` are rejected by an `initial $error` guard at time 0 (simulators stop or report it; a synthesis flow that ignores `initial` will not), so they are not usable configurations.
 7. A partial-write stream cannot exceed 1 beat per 2 cycles on a single-port macro; 1R1W macro would be needed.
 8. WRAP bursts with an illegal length (not 2, 4, 8 or 16 beats) behave differently from 3RD (the flip mask derives from `len`); legal AXI4 bursts are identical.
-9. Not exercised at system level: `PARA_DATA_WD` other than 32 (64-bit data, allowed at level 0 only, is synthesised for the depth/area figures and covered by the ECC unit test only), `NB>2`, `PARA_FIFO_DEPTH=2` at level 1, `PARA_SRAM_IDX_WD` other than 10 (the unit test covers other D/A pairs).
+9. Not exercised at system level: `PARA_DATA_WD` other than 32 and 64 (64-bit data is allowed at level 0 only), `NB>4`, `PARA_FIFO_DEPTH=2` at level 1, `PARA_SRAM_IDX_WD` other than 10 (the unit test covers other D/A pairs).
 10. `AXI_SRAM_3RD/verification/run_regress.sh` was re-run unchanged on 2026-12-05: 18 `rand` runs and the `perf` run PASS (3RD itself is untouched). It does not cover the 4TH options; use `verification/run_regress4.sh` for those.
 11. At level 2 in a 4-state simulator `o_safe_src[7]` (and `o_safe_flt`) can be unknown for a few cycles after power-up until the first read returns: the duplicated ECC compare sees data that is not yet initialised. Both copies receive the same signals, so silicon cannot mismatch there; a gate-level simulation will still show the X.
 12. Safety verdict: the results of section 9 have not been reviewed by an engineer, and the integrity hold of `../sim/INTEGRITY_HOLD.md` stays open until they are.
@@ -358,7 +388,8 @@ Tools (Windows): oss-cad-suite at `C:\Tools\oss-cad-suite` (`iverilog`, `vvp`, `
 ```sh
 cd verification
 ./run4.sh <tag> <rand|perf|fault|safety|sfault> <rounds> <seed> -DBWE=0 -DRMWF=0 -DECC=1 -DGRAN=32 -DNB=1 -DFD=8 -DASIL=0
-./run_regress4.sh        # 25 runs (Icarus), summary in results/regress.txt
+./run_spec.sh            # specification-derived campaign (Verilator), results/spec/summary.txt
+./run_regress4.sh        # 39 runs and a cycle comparison (Icarus), summary in results/regress.txt
 ./run_mutants4.sh        # mutation test with control runs (Icarus), results/mutants.txt
 ./run_cov4.sh            # coverage and fault-injection campaigns (Verilator, needs a C++ compiler), results/cov/
 ```
