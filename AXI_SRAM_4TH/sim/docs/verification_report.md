@@ -14,7 +14,7 @@ This is the single verification report of this IP. It holds every verification a
 | Test | Mọi run trên RTL hiện tại đều PASS; không còn obligation nào FAIL |
 | Coverage (không tính run bơm lỗi) | line 99.0 %, branch 98.2 %, toggle 95.7 %; **chưa đo functional coverage** |
 | Fault injection | Level 1 và 2: không có lỗi nguy hiểm nào bị bỏ sót tại 47 vị trí chọn tay (không phải mọi flop) |
-| Mã nguồn | F1–F27 đã có trong `main`; **F28 còn nằm ở PR #3, chưa merge** |
+| Mã nguồn | F1–F28 đã có trong `main` (PR #3 merge ngày 2026-12-08) |
 | Sự cố đã xảy ra | Số liệu fault injection công bố ở PR #1 là **sai**, đã rút (mục 4.7) |
 | Chưa làm | STA, gate-level, CDC/RDC, formal, AXI VIP, waveform, phân tích độ trễ phát hiện lỗi |
 
@@ -53,8 +53,8 @@ This is the single verification report of this IP. It holds every verification a
 |---|---|
 | Project / artifact | `AXI4-SRAM-CONTROLLER` / `AXI_SRAM_4TH`, top `m_vlsi_axi4_sram` |
 | Level | block |
-| Version | branch `fix/axi-sram-4th-ret-protection`, RTL of commit `801bb95` |
-| In `main` | everything up to F27 (PR #2, merged 2026-12-08). **F28 is in PR #3, not merged** |
+| Version | `main`, merge commit `699dc10`; RTL of commit `801bb95` |
+| In `main` | F1 to F28: up to F27 by PR #2, F28 by PR #3, both merged 2026-12-08 |
 | Specification | `doc/DESIGN.md` (sections 2 to 6 are the behaviour specification) |
 | Protocol standard | AXI4 behaviour as described in the specification; the standard revision is not recorded |
 | Tools | Icarus Verilog 14 devel, Verilator 5.053 devel, yosys with slang (oss-cad-suite) on Windows |
@@ -593,7 +593,7 @@ Every defect found since the IP was derived from 3RD. Details per fix: `doc/BUG_
 | F25 | model | zero-width select rejected by Verilator | width kept ≥ 1 | build |
 | F26 | design, escaped to `main` | **false safety fault after reset** at level 2 | compare payload only while valid | repaired `sfault` / `pu_*`, m20 |
 | F27 | design | safety outputs undriven without an AR queue | tie to 0 | specification campaign / `arq0_*`, m21 |
-| F28 | safety gap, **still in `main`** | beat-counter upset on the last beat passed the lockstep compare; no wrong result seen | counter added to the compare | SP-13, SP-17 (fail without it); no mutant |
+| F28 | safety gap, was in `main` until PR #3 | beat-counter upset on the last beat passed the lockstep compare; no wrong result seen | counter added to the compare | SP-13, SP-17 (fail without it); no mutant |
 
 Two further flow defects: a duplicated generate name broke every ECC compile (renamed), and runs started before the last RTL edit had written into the same result file (all runs repeated).
 
@@ -631,7 +631,6 @@ All code, documents and analysis: Claude (Sonnet 5.5).
 |---|---|
 | Engineer review of the incident, of all results, of F28 and of the never-used classification (R-285, R-244, R-284) | yes |
 | Approval of the testbench changes of 19.3 and of the gates | yes |
-| Merge of PR #3 (F28 is not in `main`) | yes |
 | Obligations marked partly (4.0.3) and stimulus gaps (4.0.2) | yes |
 | STA, CDC / RDC, gate level | yes |
 | `dv_spec.md`, waveforms, testcase headers, formal proofs | yes, by the project rules |
