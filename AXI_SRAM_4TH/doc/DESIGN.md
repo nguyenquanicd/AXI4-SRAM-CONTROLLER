@@ -189,6 +189,8 @@ Throughput and latency: section 4. The safety levels add no cycles: every latenc
 
 ## 9. Verification and evidence
 
+This section is an overview. **The single verification report, with every campaign and result, is [../sim/docs/verification_report.md](../sim/docs/verification_report.md).**
+
 > **Correction (2026-12-07).** The fault-injection figures first published for this IP (`155/155`, `148/148`, "silent 0" at levels 1 and 2) were **false**: three testbench defects hid failures (F21–F23), and the RTL then had five unprotected registers (F19) and two unprotected phase flags (F20). The figures below replace them. The old logs (`results/sfault_final_*.log`) are kept as history and must not be used. Record: [../sim/INTEGRITY_HOLD.md](../sim/INTEGRITY_HOLD.md). The new figures have not been reviewed by an engineer.
 
 Tools: Icarus Verilog 14 devel (regression, mutants), Verilator 5.053 devel (coverage, fault campaigns, random power-up, lint), yosys (proxy figures). **Not run:** a commercial simulator (VCS/Questa), UVM/VIP, gate-level or post-layout simulation, STA, CDC/RDC tools (one clock, one reset), formal equivalence against 3RD. Full account: [../sim/docs/verification_report.md](../sim/docs/verification_report.md).
@@ -381,7 +383,7 @@ Detailed per-fix account (symptom, root cause, files, evidence) and the list of 
 7. A partial-write stream cannot exceed 1 beat per 2 cycles on a single-port macro; 1R1W macro would be needed.
 8. WRAP bursts with an illegal length (not 2, 4, 8 or 16 beats) behave differently from 3RD (the flip mask derives from `len`); legal AXI4 bursts are identical.
 9. Not exercised at system level: `PARA_DATA_WD` other than 32 and 64 (64-bit data is allowed at level 0 only), `NB>4`, `PARA_FIFO_DEPTH=2` at level 1, `PARA_SRAM_IDX_WD` other than 10 (the unit test covers other D/A pairs).
-10. `AXI_SRAM_3RD/verification/run_regress.sh` was re-run unchanged on 2026-12-05: 18 `rand` runs and the `perf` run PASS (3RD itself is untouched). It does not cover the 4TH options; use `verification/run_regress4.sh` for those.
+10. `AXI_SRAM_3RD/verification/run_regress.sh` was re-run unchanged on 2026-12-05: 16 `rand` runs and the `perf` run PASS (3RD itself is untouched). It does not cover the 4TH options; use `verification/run_regress4.sh` for those.
 11. At level 2 in a 4-state simulator `o_safe_src[7]` (and `o_safe_flt`) can be unknown for a few cycles after power-up until the first read returns: the duplicated ECC compare sees data that is not yet initialised. Both copies receive the same signals, so silicon cannot mismatch there; a gate-level simulation will still show the X.
 12. Safety verdict: the results of section 9 have not been reviewed by an engineer, and the integrity hold of `../sim/INTEGRITY_HOLD.md` stays open until they are.
 

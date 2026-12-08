@@ -22,6 +22,8 @@ lockstep shadows of the control chain, shadow FIFO pointers and a duplicated ECC
 
 ## Measured results (final RTL)
 
+All verification information is in one file: [sim/docs/verification_report.md](sim/docs/verification_report.md). The table below is an extract.
+
 > **Correction (2026-12-07):** the earlier figures "level 1: 155/155, level 2: 155/155 and 148/148 detected" were **false** (testbench defects hid failures; five registers had no check). They are replaced below. See [sim/INTEGRITY_HOLD.md](sim/INTEGRITY_HOLD.md). The new figures have not been reviewed by an engineer.
 
 | Item | Result |

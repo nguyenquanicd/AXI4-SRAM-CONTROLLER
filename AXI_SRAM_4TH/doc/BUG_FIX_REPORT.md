@@ -73,7 +73,7 @@ proxy is noisy (±2 levels), so these are not STA results.
 | Watchdog and credit checks have no periodic self-test | No latent-fault coverage |
 | 2-bank safety configurations at 19 levels (flat proxy) | Open: needs STA; not tuned to the proxy |
 | `o_safe_src[7]` unknown after power-up in 4-state simulation (level 2) | Simulation only (both copies get the same signals); not changed |
-| `AXI_SRAM_3RD/verification/run_regress.sh` | Re-run unchanged on 2026-12-05: 18 `rand` runs and the `perf` run PASS (`verification/results/3rd_regress.txt`); no change needed |
+| `AXI_SRAM_3RD/verification/run_regress.sh` | Re-run unchanged on 2026-12-05: 16 `rand` runs and the `perf` run PASS (`verification/results/3rd_regress.txt`); no change needed |
 
 ## 6. Defects found after PR #1 was merged (2026-12-07)
 

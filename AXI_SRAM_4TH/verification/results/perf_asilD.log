@@ -20,5 +20,6 @@ PERF  NB=1 FIFO_DEPTH=8
   RW 32 x 16-beat, writes partial    :   1795 cycles  (W beats   512, R beats   512)  W 0.285  R 0.285  tot 0.570 beats/cyc  max-outstanding AR 6 AW 2
   RMW sequences started in the partial-strobe scenarios: 1280 (expected beats 1280)
   single partial write latency (AWVALID->BVALID): 5 cycles
-TB PASS  mode=perf NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=65043 errors=0 rmw=1281 ce=0 ue=0
-C:/HQuan/102_MyGithub/AXI4-SRAM-CONTROLLER/AXI_SRAM_4TH/verification/tb_axi_sram4.sv:883: $finish called at 300055000 (1ps)
+STAT bursts=1806 strobe_patterns=2 port_violations=0
+OBS o_safe_flt unknown (X) in 18 cycles
+TB PASS  mode=perf NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=82451 errors=0 rmw=1281 ce=0 ue=0
