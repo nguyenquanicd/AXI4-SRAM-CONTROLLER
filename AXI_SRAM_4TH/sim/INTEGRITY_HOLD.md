@@ -55,3 +55,8 @@ A test plan and expected alarm sources written from the behaviour specification 
 (`docs/verification_report.md` 4.0). 22 of 24 obligations pass. SP-13 and SP-17 **fail at level 2** (some
 upsets not reported by lockstep; no wrong result observed) and the expected values were not changed. The
 campaign also found F27 (safety outputs undriven without the AR queue), now fixed. The hold stays.
+
+## After F28 (2026-12-08)
+The beat counter was added to the lockstep compare and the campaign repeated with two sets of expected
+values: 24 of 24 obligations pass. 5 upsets of a shadow flop never used again are counted as not exercised,
+a classification added after the failure. **The hold stays**: no engineer has reviewed the work.

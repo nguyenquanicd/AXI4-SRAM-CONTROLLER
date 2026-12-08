@@ -26,7 +26,7 @@ lockstep shadows of the control chain, shadow FIFO pointers and a duplicated ECC
 
 | Item | Result |
 |---|---|
-| Specification-derived campaign (`run_spec.sh`, Verilator; 24 obligations written from the behaviour specification only) | **22 PASS, 2 FAIL at level 2** (SP-13, SP-17: some upsets not reported by lockstep, no wrong result seen; engineer decision open) |
+| Specification-derived campaign (`run_spec.sh`, Verilator; 24 obligations written from the behaviour specification only) | **24 PASS** with two independently written sets of expected values (SP-13 and SP-17 failed before fix F28; stimulus narrower than the plan in places; no engineer review) |
 | Regression (`run_regress4.sh`, Icarus) | 39/39 PASS, plus identical handshake trace without ECC and at levels 0/1/2 |
 | Mutation test (`run_mutants4.sh`) | 21/21 mutants killed, 4/4 control runs pass |
 | ECC unit tests (`tb_ecc.sv`, `tb_ecc_func.sv`) | 188 600 and 121 192 checks, 0 errors |
@@ -46,7 +46,7 @@ detection-latency (FTTI) analysis, no real-library STA, single-point single-bit 
 | `rtl/` | 13 SystemVerilog files, 1 header (`m_vlsi_ecc_func.svh`), `filelist.f` (top: `m_vlsi_axi4_sram`) |
 | `verification/` | testbench (`tb_axi_sram4.sv`, modes `rand`/`perf`/`fault`/`safety`/`sfault`/`rstphase`/`spec`), SRAM model, scripts, `results/` |
 | `doc/DESIGN.md` | design description: parameters, RMW, ECC, safety, timing, verification, limits |
-| `doc/BUG_FIX_REPORT.md` | every defect found and fixed (F1–F27) and what was not fixed |
+| `doc/BUG_FIX_REPORT.md` | every defect found and fixed (F1–F28) and what was not fixed |
 | `sim/` | verification report ([sim/docs/verification_report.md](sim/docs/verification_report.md)), plan, integrity hold, evidence |
 
 ## Quick start

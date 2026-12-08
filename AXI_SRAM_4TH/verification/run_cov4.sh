@@ -3,7 +3,8 @@
 # fault-injection campaigns and the ECC unit tests; merged line / branch / toggle coverage of rtl/.
 #   usage: ./run_cov4.sh [output dir]      (default results/cov)
 # Exit status: 0 all runs passed; 1 a run failed (coverage.txt is marked invalid); 2 stopped, no coverage report.
-# One simulation at a time. Each build (about 300 MB) is deleted after its run. Tool locations can be overridden
+# One simulation at a time. Each build (about 300 MB) is deleted after its run. After the merge the raw .dat files
+# and the logs of passing runs are deleted (KEEP=1 keeps them, needed for cov_merge.py --gaps). Tool locations can be overridden
 # with VERILATOR_ROOT, CXX_BIN (directory of g++), PYTHON.
 V=$(cd "$(dirname "$0")" && pwd); IP=$(cd "$V/.." && pwd)
 command -v cygpath >/dev/null && { V=$(cygpath -m "$V"); IP=$(cygpath -m "$IP"); }
@@ -19,7 +20,7 @@ NSF=1504        # 47 sites x 32 upsets
 COV="--coverage-line --coverage-toggle"
 build() {  # <dir> <top> <extra sources and defines...>
   local d=$1 top=$2; shift 2
-  verilator_bin --binary --timing $COV -j 4 -Wno-fatal -Wno-lint -Wno-style \
+  verilator_bin --binary --timing $COV -j ${BUILD_JOBS:-2} -Wno-fatal -Wno-lint -Wno-style \
     --top-module $top -I$IP/rtl "$@" -CFLAGS -D_GLIBCXX_USE_CXX11_ABI=0 -MAKEFLAGS PYTHON3=$PYTHON --Mdir $d -o sim
 }
 
@@ -71,5 +72,13 @@ status=0
 if grep -qE 'BUILD_FAIL|rc=[1-9]|TB FAIL|Assertion|%Error' "$OUT/summary.txt"; then status=1; fi
 { [ $status -ne 0 ] && echo "INVALID: a run failed, see summary.txt"
   $PYTHON $V/cov_merge.py "$OUT"; } > "$OUT/coverage.txt" || status=1
+if [ -z "$KEEP" ]; then
+  [ $status -eq 0 ] && rm -f "$OUT"/*.dat
+  for f in "$OUT"/*.log; do
+    n=$(basename "$f" .log)
+    grep -qE "^$n rc=0 " "$OUT/summary.txt" && ! grep -qE "^$n .*(TB FAIL|Assertion|%Error)" "$OUT/summary.txt" && rm -f "$f"
+  done
+fi
+rm -rf "$BLD"
 echo "DONE status=$status" >> "$OUT/summary.txt"
 exit $status

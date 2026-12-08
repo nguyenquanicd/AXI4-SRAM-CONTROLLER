@@ -197,11 +197,13 @@ module m_vlsi_axi4_sram #(
   logic [PARA_ADDR_WD-1:0] w_wh_addr;
   logic [PARA_ID_WD-1:0]   w_wh_id;
   logic                    w_wh_last;
+  logic [ PARA_LEN_WD-1:0] w_wh_cnt;      // used by the lockstep compare only
   logic                    w_wh_err;
   logic                    w_rh_valid;
   logic [PARA_ADDR_WD-1:0] w_rh_addr;
   logic [PARA_ID_WD-1:0]   w_rh_id;
   logic                    w_rh_last;
+  logic [ PARA_LEN_WD-1:0] w_rh_cnt;      // used by the lockstep compare only
   logic                    w_rh_err;
 
   // FIFOs
@@ -273,6 +275,7 @@ module m_vlsi_axi4_sram #(
       .o_haddr  (w_wh_addr),
       .o_hid    (w_wh_id),
       .o_hlast  (w_wh_last),
+      .o_hcnt   (w_wh_cnt),
       .o_herr   (w_wh_err),
       .o_perr   (w_perr_axb_wr)
   );
@@ -343,6 +346,7 @@ module m_vlsi_axi4_sram #(
       .o_haddr  (w_rh_addr),
       .o_hid    (w_rh_id),
       .o_hlast  (w_rh_last),
+      .o_hcnt   (w_rh_cnt),
       .o_herr   (w_rh_err),
       .o_perr   (w_perr_axb_rd)
   );
@@ -621,6 +625,7 @@ module m_vlsi_axi4_sram #(
       logic                    s_wh_valid, s_wh_last, s_wh_err, s_rh_valid, s_rh_last, s_rh_err;
       logic [PARA_ADDR_WD-1:0] s_wh_addr, s_rh_addr;
       logic [PARA_ID_WD-1:0]   s_wh_id, s_rh_id;
+      logic [PARA_LEN_WD-1:0]  s_wh_cnt, s_rh_cnt;
       logic                    s_awready, s_arready;
       logic                    s_req_write, s_req_read, s_arb_sel, s_arb_write_en;
       logic [LPARA_BANK_WD-1:0] s_bank_wr, s_bank_rd;
@@ -640,7 +645,7 @@ module m_vlsi_axi4_sram #(
           .i_axaddr(i_awaddr), .i_axvalid(i_awvalid), .o_axready(s_awready),
           .i_axburst(i_awburst), .i_axlen(i_awlen), .i_axid(i_awid), .i_axsize(i_awsize),
           .i_hadv(s_wr_commit), .o_hvalid(s_wh_valid), .o_haddr(s_wh_addr), .o_hid(s_wh_id),
-          .o_hlast(s_wh_last), .o_herr(s_wh_err), .o_perr(s_perr_wr_unused)
+          .o_hlast(s_wh_last), .o_hcnt(s_wh_cnt), .o_herr(s_wh_err), .o_perr(s_perr_wr_unused)
       );
       (* keep_hierarchy = "yes", dont_touch = "true" *)
       m_vlsi_axbeat #(
@@ -651,7 +656,7 @@ module m_vlsi_axi4_sram #(
           .i_axaddr(w_ar_addr), .i_axvalid(w_ar_valid), .o_axready(s_arready),
           .i_axburst(w_ar_burst), .i_axlen(w_ar_len), .i_axid(w_ar_id), .i_axsize(w_ar_size),
           .i_hadv(s_rd_issue), .o_hvalid(s_rh_valid), .o_haddr(s_rh_addr), .o_hid(s_rh_id),
-          .o_hlast(s_rh_last), .o_herr(s_rh_err), .o_perr(s_perr_rd_unused)
+          .o_hlast(s_rh_last), .o_hcnt(s_rh_cnt), .o_herr(s_rh_err), .o_perr(s_perr_rd_unused)
       );
       (* keep_hierarchy = "yes", dont_touch = "true" *)
       m_vlsi_rmw_ctl #(.PARA_RMW_FAST(PARA_RMW_FAST)) u_rmw_ctl_s (
@@ -701,11 +706,11 @@ module m_vlsi_axi4_sram #(
           reg_mm_cred <= 1'b0;
         end else begin
           reg_mm_wr   <= (w_wh_valid != s_wh_valid) |
-                         (w_wh_valid & ({w_wh_addr, w_wh_id, w_wh_last, w_wh_err} !=
-                                        {s_wh_addr, s_wh_id, s_wh_last, s_wh_err}));
+                         (w_wh_valid & ({w_wh_addr, w_wh_id, w_wh_cnt, w_wh_last, w_wh_err} !=
+                                        {s_wh_addr, s_wh_id, s_wh_cnt, s_wh_last, s_wh_err}));
           reg_mm_rd   <= (w_rh_valid != s_rh_valid) |
-                         (w_rh_valid & ({w_rh_addr, w_rh_id, w_rh_last, w_rh_err} !=
-                                        {s_rh_addr, s_rh_id, s_rh_last, s_rh_err}));
+                         (w_rh_valid & ({w_rh_addr, w_rh_id, w_rh_cnt, w_rh_last, w_rh_err} !=
+                                        {s_rh_addr, s_rh_id, s_rh_cnt, s_rh_last, s_rh_err}));
           reg_mm_cred <= (reg_cred_s != w_cred);
           reg_mm_c[0]  <= (o_awready != s_awready);
           reg_mm_c[1]  <= (w_ar_ready != s_arready);

@@ -71,6 +71,7 @@ module m_vlsi_axbeat #(
     output logic [PARA_ADDR_WD-1:0] o_haddr,
     output logic [  PARA_ID_WD-1:0] o_hid,
     output logic                    o_hlast,
+    output logic [ PARA_LEN_WD-1:0] o_hcnt,    // beats remaining after the head beat (lockstep compare)
     // Latched at the AX handshake and held for the whole burst: start address
     // misaligned to 2**AxSIZE, or AxSIZE wider than the bus.
     output logic                    o_herr,
@@ -298,6 +299,7 @@ module m_vlsi_axbeat #(
   assign o_haddr  = reg_addr;
   assign o_hid    = reg_id;
   assign o_hlast  = w_hlast;
+  assign o_hcnt   = reg_cnt;
   assign o_herr   = reg_err;
 
 endmodule : m_vlsi_axbeat

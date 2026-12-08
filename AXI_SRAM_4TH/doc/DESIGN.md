@@ -109,7 +109,7 @@ A single-port macro needs one read and one write per partial beat, so **2 cycles
 |---|---|---|
 | QM | 0 | none (ECC optional) |
 | ASIL-B | 1 | ECC; one parity bit per FIFO entry (late `err` bit as an inverted copy; the R entry uses one parity bit per 16 bits, the other FIFOs one per entry); AW/AR head-state parity (one bit per 4 low address bits plus one for the rest); FIFO pointer parity + flag-versus-pointer check (`PARA_CTL`); complementary copies of the burst UE accumulator `reg_ue_acc` and of the `hvalid` flag of both beat generators (registered mismatch); RMW phase check with complementary copies of `ph_rd` / `ph_wr`; return-path state check (`sram_ctrl`: parity of the read-return tag `{id, last, err}` and of the return bank, complementary copies of the RMW merge register `reg_m` and of `reg_rmw_bad`); read-credit invariant; arbitration watchdog (its inputs registered, limit `PARA_SAFE_TMO + 1` cycles) |
-| ASIL-D | 2 | Level 1 **except** the pointer check, which is replaced by the pointer shadows; plus per-byte FIFO parity; lockstep shadow of the control chain (both beat generators, arbiter, bank arbiter, RMW control) with registered comparators of the heads and of 16 control outputs (head payload and bank selects are compared only while the head is valid: the payload flops have no reset); shadow credit counter; shadow FIFO pointers and flags; duplicated ECC decoder and encoder with registered compare |
+| ASIL-D | 2 | Level 1 **except** the pointer check, which is replaced by the pointer shadows; plus per-byte FIFO parity; lockstep shadow of the control chain (both beat generators, arbiter, bank arbiter, RMW control) with registered comparators of both heads (valid, address, ID, remaining-beat count, last, error) and of 16 control outputs (head payload and bank selects are compared only while the head is valid: the payload flops have no reset); shadow credit counter; shadow FIFO pointers and flags; duplicated ECC decoder and encoder with registered compare |
 
 All checkers feed `m_vlsi_safe_mon`, which keeps every source in a sticky register (reset only) and drives `o_safe_flt`.
 
@@ -160,6 +160,8 @@ The lockstep copies have the same inputs and the same logic as the main copy; an
 **Over the budget:** the two 2-bank safety configurations measure **19** in the flat flow (17 in the kept-hierarchy flow). The same ASIL-D configuration measured 18 flat before the return-path and phase-flag checks were added. The flat path runs from the credit counter through arbitration to the AR-queue full flag. It was not re-optimised: the proxy moves by ±2 between netlists, so this has to be settled by STA with the target library (open item, section 11). All other rows are at 18 or below. Configurations not measured: `NB>2`, other `PARA_SRAM_IDX_WD`, `PARA_AR_QUEUE_DEPTH=0`.
 
 **Shadow copies and INV cells in context.** The flat flow merges identical copies and folds the explicit `VLSIT_CELL_INV` cells (section 6.2) into the logic, so the lockstep and duplicated-ECC paths and the extra INV level are not seen there. The second flow keeps these instances as separate modules (`read_slang --keep-hierarchy`; `ltp` per module); the "kept hierarchy" column above is the longest path over all modules. The proxy is noisy: an edit that only added width casts (identical logic) once moved a shadow decoder from 14 to 16, so read every entry as ±2.
+
+**Beat count in the lockstep compare (F28).** Adding it widens each head comparator by `PARA_LEN_WD` bits. Proxy before → after at level 2: flat 16 → 16 (1 bank, BYTE_WE=0, GRAN=32), 19 → 18 (2 banks), 16 → 16 (BYTE_WE=1, GRAN=8); kept hierarchy: top 9 → 9, longest submodule 16 → 16; flat cells + 7 to + 46. No depth cost is visible in this proxy.
 
 **64-bit data at levels 1 and 2 is rejected (F18).** The critical path there is `i_sram_rdata` → primary decoder → OR of the code-word UE flags → OR with `reg_ret_err` → R-FIFO late bit (+ INV copy). With the explicit INV cell the kept-hierarchy proxy measured 18 (`GRAN=32`) and 19–20 (`GRAN=8`) over several runs, against 16 in the flat flow: no margin on the budget and no way to confirm it with this proxy. Instead of leaving it unconfirmed, `PARA_SAFETY_LEVEL > 0` now requires `PARA_DATA_WD ≤ 32`. 64-bit data at level 0 stays allowed (flat 17–18).
 
@@ -318,7 +320,7 @@ Union by RTL source point over all configurations and instances; nothing exclude
 |---|---|---|
 | Line | **99.0 %** (97 of 98) | 100 % (98 of 98) |
 | Branch | **98.2 %** (108 of 110) | 100 % (110 of 110) |
-| Toggle | **95.7 %** (8497 of 8878) | 97.9 % (8691 of 8878) |
+| Toggle | **95.7 %** (8577 of 8958) | 97.9 % (8771 of 8958) |
 
 The one line and two branches missed without forcing are the watchdog time-out in `m_vlsi_safe_mon.sv`. Line coverage is above 90 % because of `tb_ecc_func.sv`, which executes the code-matrix functions that the RTL only runs at elaboration; without it line coverage is 88.8 %. Functional coverage was not measured.
 
@@ -326,8 +328,9 @@ The one line and two branches missed without forcing are the watchdog time-out i
 
 A second agent, which read only a behaviour extract of sections 2 to 6 of this document, wrote 24 obligations and the expected alarm source of each fault class ([../sim/docs/00_plan/spec_testplan.md](../sim/docs/00_plan/spec_testplan.md), `verification/spec_expected.svh`, included unchanged). The stimulus and the binding to internal state were coded by the author who knows the RTL. 26 build configurations.
 
-* **22 obligations PASS**, including the random-traffic runs (23 of 23, 6591 to 6890 bursts each).
-* **SP-13 and SP-17 FAIL at level 2.** An upset of the read or write beat counter (main or shadow) while the head is on its last beat is not reported by the lockstep compare (main side: head parity still reports it); in a few cases an upset of the shadow arbiter toggle that is never used again is not reported. No wrong result was observed in any of these cases. The specification does not say which head fields lockstep compares: **an engineer must decide** whether this is a design gap or an expectation to change.
+* **All 24 obligations PASS**, including the random-traffic runs (23 of 23, 6591 to 6890 bursts each).
+* SP-13 and SP-17 first **failed** at level 2: an upset of the beat counter on the last beat was not reported by lockstep (fixed, F28), and 5 of 180 upsets of the shadow arbiter toggle that was never used again were not reported (now counted as not exercised; no engineer has reviewed this).
+* A second agent that read sections 2 to 6 verbatim wrote a second set of expected values (`verification/spec_expected_b.svh`, `EXPSET=b`). Same stimulus, identical result. Its test plan was not used for stimulus.
 * No upset of this campaign gave a wrong result without an alarm.
 
 Where its stimulus is narrower than the plan, and the full table: [../sim/docs/verification_report.md](../sim/docs/verification_report.md) sections 4.0 and 4.3.
@@ -365,13 +368,14 @@ Detailed per-fix account (symptom, root cause, files, evidence) and the list of 
 | F25 | SRAM model | Zero-width part-select with ECC off rejected by Verilator | Select width kept ≥ 1 | Verilator build |
 | F26 | Safety, level 2 (escaped to `main`, PR #1) | The lockstep compare included the head payload and bank selects of an **invalid** head. These flops have no reset, so main and shadow power up with unrelated values: `o_safe_src[6]` / `o_safe_flt` set on the first cycle after reset (4 of 4 random power-up seeds), a false safety fault | Compare them only while the head is valid; regression now runs random power-up (`pu_*` in `run_cov4.sh`) and rejects an unknown source bit 6..0 | alarm-before-injection check of the repaired campaign |
 | F27 | Safety, level ≥ 1 with `PARA_AR_QUEUE_DEPTH=0` (present in `main`) | The error nets of the AR queue checker had no driver when the queue is not built: `o_safe_src[1]`, `[6]` and `o_safe_flt` were unknown in simulation, and their value in a netlist would be the synthesis tool's choice | Tie both nets to 0 in that generate branch | specification-derived campaign configuration without the AR queue; verilator `UNDRIVEN` lint |
+| F28 | Safety, level 2 (present in `main`) | The lockstep compare did not include the remaining-beat counter of the beat generators: an upset of that counter in either copy while the head was on its last beat was not reported by lockstep (main copy: head parity reported it; shadow copy: no alarm). No wrong result observed | New output `o_hcnt` of `m_vlsi_axbeat`, compared with the head payload while the head is valid | specification-derived campaign, SP-13 and SP-17 |
 
 ## 11. Limits and open items
 
 1. Indicative only (section 9.5): no certification evidence, no FMEDA on failure rates, no detection-latency / FTTI analysis.
 2. Depth figures are a yosys/abc proxy, not STA; they vary ±2 levels with the netlist. A real library flow must be re-checked, especially at ASIL-D with `dont_touch` shadows. **The 2-bank safety configurations measure 19 levels in the flat flow (budget 18, section 7): open until STA.**
 3. The depth of the shadow paths was measured with the kept-hierarchy flow (section 7), still a yosys proxy; a library flow with `dont_touch` shadows must repeat it.
-4. Levels 1 and 2: no silent injection in the campaigns of sections 9.4 and 9.7. At level 2, section 9.7 leaves two obligations failing (SP-13, SP-17: some upsets not reported by lockstep). State outside the injected sites, multi-point faults and checker faults may still escape (section 9.5). Level 0 has no protection (1.6 % of dangerous upsets detected, by ECC).
+4. Levels 1 and 2: no silent injection in the campaigns of sections 9.4 and 9.7. An upset of state that is never used again may go unreported (section 9.7). State outside the injected sites, multi-point faults and checker faults may still escape (section 9.5). Level 0 has no protection (1.6 % of dangerous upsets detected, by ECC).
 5. The sticky flag has no clear input. The watchdog and credit checks are not periodically self-tested (no latent-fault coverage).
 6. `PARA_RMW_FAST=1` with ECC, `PARA_SAFETY_LEVEL>0` without ECC and `PARA_SAFETY_LEVEL>0` with `PARA_ECC_GRAN>32` and `PARA_SAFETY_LEVEL>0` with `PARA_DATA_WD>32` are rejected by an `initial $error` guard at time 0 (simulators stop or report it; a synthesis flow that ignores `initial` will not), so they are not usable configurations.
 7. A partial-write stream cannot exceed 1 beat per 2 cycles on a single-port macro; 1R1W macro would be needed.
@@ -389,10 +393,13 @@ Tools (Windows): oss-cad-suite at `C:\Tools\oss-cad-suite` (`iverilog`, `vvp`, `
 cd verification
 ./run4.sh <tag> <rand|perf|fault|safety|sfault> <rounds> <seed> -DBWE=0 -DRMWF=0 -DECC=1 -DGRAN=32 -DNB=1 -DFD=8 -DASIL=0
 ./run_spec.sh            # specification-derived campaign (Verilator), results/spec/summary.txt
+EXPSET=b ./run_spec.sh   # same stimulus, second set of expected values, results/spec_b/summary.txt
 ./run_regress4.sh        # 39 runs and a cycle comparison (Icarus), summary in results/regress.txt
 ./run_mutants4.sh        # mutation test with control runs (Icarus), results/mutants.txt
 ./run_cov4.sh            # coverage and fault-injection campaigns (Verilator, needs a C++ compiler), results/cov/
 ```
+
+Resource use: run one script at a time. Defaults are 2 compile jobs (`BUILD_JOBS`), 1 regression run and 2 mutants at a time (`JOBS`). Each script deletes its builds, raw coverage data and the logs of passing runs; `KEEP=1` keeps them (needed for `cov_merge.py --gaps`).
 
 For `sfault`, `ROUNDS` is the total number of upsets (1504 = 47 sites × 32); `+SFLO=a +SFHI=b` restrict them to sites a..b.
 

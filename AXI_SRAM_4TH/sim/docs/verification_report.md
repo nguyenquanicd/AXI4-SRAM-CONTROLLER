@@ -7,15 +7,15 @@
 | Item | State |
 |---|---|
 | Verdict | **INTEGRITY_HOLD** (`../INTEGRITY_HOLD.md`). Not signed off |
-| Specification-derived plan (24 obligations, `00_plan/spec_testplan.md`) | **22 PASS, 2 FAIL**: SP-13 and SP-17 at safety level 2 (4.3). Several PASS obligations were run with narrower stimulus than planned (4.0.2) |
+| Specification-derived plan (24 obligations, `00_plan/spec_testplan.md`) | **24 PASS** on the RTL with F28, with both sets of expected values (4.0.1). Before F28: 22 PASS, SP-13 and SP-17 failing at level 2 (4.3). 5 upsets of state never used again are counted as not exercised (19.3). Several obligations were run with narrower stimulus than planned (4.0.2) |
 | Regression (Icarus) | 39/39 runs PASS; ECC and safety levels add no cycles (handshake trace identical) |
 | Coverage, runs without injected or forced faults | line 99.0 %, branch 98.2 %, toggle 95.7 % (target > 90 % met) |
 | Fault injection (`sfault`), levels 1 and 2 | 0 silent in 6 campaigns of about 1 500 upsets each, over 47 hand-picked sites |
 | Mutation | 21/21 killed, 4/4 controls pass |
-| First plan (30 obligations, `00_plan/vplan.csv`) | 13 met (one of them, OB-30, by measurement only), 1 failing (OB-10), **16 only partly met** (4.0.3) |
-| RTL changed | yes: four defects fixed (F19, F20, F26, F27), all present in `main` |
+| First plan (30 obligations, `00_plan/vplan.csv`) | 13 met (one of them, OB-30, by measurement only), none failing, **17 only partly met** (4.0.3) |
+| RTL changed | yes: five defects fixed (F19, F20, F26, F27, F28), all present in `main` |
 
-What a reader must not conclude: that the safety mechanisms are complete or certified. The two failures need an engineer's decision, and nobody has reviewed any of this work.
+What a reader must not conclude: that the safety mechanisms are complete or certified. SP-13 and SP-17 pass only after an RTL change and a testbench classification, both made after the failure was seen, and nobody has reviewed any of this work.
 
 ## 1. Identification
 
@@ -23,19 +23,20 @@ Branch `fix/axi-sram-4th-ret-protection` from `main` (`fe5a9ee` content). Tools:
 
 | File | Blob | File | Blob |
 |---|---|---|---|
-| m_vlsi_axi4_sram.sv | 4ffdcc0bda92 | m_vlsi_sram_ctrl.sv | c1afbdb78c4c |
+| m_vlsi_axi4_sram.sv | e585273a5ab8 | m_vlsi_sram_ctrl.sv | c1afbdb78c4c |
 | m_vlsi_rmw_ctl.sv | 5c3d62483f78 | m_vlsi_safe_mon.sv | f00b84a5ba90 |
-| m_vlsi_axbeat.sv | 0a279197fbed | m_vlsi_bank_arb.sv | 1b0f25a215e5 |
+| m_vlsi_axbeat.sv | db5669e2863c | m_vlsi_bank_arb.sv | 1b0f25a215e5 |
 | m_vlsi_fifo.sv | 812db80577d4 | m_vlsi_arbiter.sv | eabd2c7569bc |
 | m_vlsi_axi_fifopack.sv | 615bd4ed7392 | VLSIT_CELL_INV.sv | 36f0f0ef2284 |
 | m_vlsi_ecc_enc.sv | 9fd920b91791 | m_vlsi_ecc_dec.sv | a850f2d4f4ef |
 | m_vlsi_ecc_achk.sv | 58092d8127ae | m_vlsi_ecc_func.svh | be14341ca5cf |
 | tb_axi_sram4.sv | 9fbd53e79f1f | m_vlsi_sram4_iv.sv | e409ed5f117a |
-| tb_spec_tests.svh | 13cf8150b948 | tb_spec_inject.svh | 3b8f90c7ffe6 |
+| tb_spec_tests.svh | f2fdda380c4e | tb_spec_inject.svh | 3b8f90c7ffe6 |
 | spec_expected.svh | fb2dd2f6c8a9 | tb_ecc.sv | 9cf738fb51f0 |
-| tb_ecc_func.sv | 4e611a702b29 | run_spec.sh | a2a7ea73c680 |
-| run_spec1.sh | 71d6fef71b50 | run_regress4.sh | 2f8c05204010 |
-| run_mutants4.sh | f08c9b359f94 | run_cov4.sh | 6008b2120b25 |
+| tb_ecc_func.sv | 4e611a702b29 | run_spec.sh | 42430435b8e4 |
+| run_spec1.sh | 8e055b9f0a6f | run_regress4.sh | 9b7f4d1d2275 |
+| run_mutants4.sh | 72cbcb053698 | run_cov4.sh | 6f1e4266973e |
+| run4.sh | ce841bb96429 | spec_expected_b.svh | 00ac06284398 |
 
 All runs below started after the last edit of these files.
 
@@ -54,7 +55,7 @@ Only the rules that decide the verdict are listed; the others were **not assesse
 | R-112 evidence bundle per run | failed | logs and summaries kept; no per-run hashes or `resource_usage.json` |
 | R-113, R-230 human gates | not run | G0 and later not approved by anyone |
 | R-117 AI label | manual | this report and the plans are labelled; no provenance tool run |
-| R-232 specification-only authoring | passed for the SP plan and its expected values; failed in part otherwise | test plan and `spec_expected.svh` by an agent that read only a behaviour extract; stimulus, binding to internal state and checks were coded by the author who had read the RTL (section 12) |
+| R-232 specification-only authoring | passed for the first set of expected values; second set with a disclosed exposure; failed in part otherwise | test plan and `spec_expected.svh` by an agent that read only a behaviour extract; `spec_expected_b.svh` by an agent that read sections 2 to 6 of the specification; stimulus, binding to internal state and checks were coded by the author who had read the RTL (section 12) |
 | R-243 no verdict tampering | manual | expected values unchanged (same hash as delivered); testbench changes made after results are in 19.3; **approval missing** |
 | R-244 reviewed rows | failed | no reviewer |
 | R-248, R-295 verification specification | not run | `dv_spec.md` not written |
@@ -71,9 +72,11 @@ Only the rules that decide the verdict are listed; the others were **not assesse
 
 ### 4.0 Plan obligations
 
-#### 4.0.1 Specification-derived plan (`run_spec.sh`, Verilator, `verification/results/spec/summary.txt`)
+#### 4.0.1 Specification-derived plan (`run_spec.sh`, Verilator, `verification/results/spec/summary.txt`; `EXPSET=b`, `results/spec_b/summary.txt`)
 
 26 build configurations (no ECC; ECC with 8/16/32/64-bit code words; levels 1 and 2; 1 and 2 banks; FIFO depth 4 and 16; watchdog limit 32 and 64; no AR queue). 23 of them run the directed obligations and 23 run 6591 to 6890 random bursts each with every strobe value. A build in which the checked mechanism does not exist reports N/A.
+
+The campaign was run twice on the same RTL and stimulus, once per set of expected values. 28 of the 164 values differ between the sets, most of them stricter in the second. The two summaries are identical, so no observation fell where the sets disagree, and the table holds for both. The second plan (`00_plan/spec_b_testplan.md`) was not used for stimulus (4.0.2).
 
 | SP | Subject | Builds PASS / FAIL | Note |
 |---|---|---|---|
@@ -89,11 +92,11 @@ Only the rules that decide the verdict are listed; the others were **not assesse
 | 10 | RMW against reads, credit invariant | 11 / 0 | |
 | 11 | FIFO entry parity | 9 / 0 | 1180 upsets |
 | 12 | FIFO pointers, flags, pointer shadows | 9 / 0 | empty, partly filled and full each hit |
-| 13 | head state, head-valid flag and copy | 4 (level 1) / **5 (level 2)** | 4.3 |
+| 13 | head state, head-valid flag and copy | 9 / 0 | levels 1 and 2; failed at level 2 before F28 (4.3) |
 | 14 | state between read issue and use | 9 / 0 | |
 | 15 | UE accumulator, RMW phase flags | 9 / 0 | |
 | 16 | read-credit counter and shadow | 9 / 0 | |
-| 17 | lockstep shadow chain | 0 / **5** | 4.3. Record: forced main control signals raised bit 6 in 24 of 24 cases per build |
+| 17 | lockstep shadow chain | 5 / 0 | 5 shadow-arbiter upsets never used again are not exercised (19.3). Record: forced main control signals raised bit 6 in 24 of 24 cases per build |
 | 18 | duplicated ECC encoder and decoder | 5 / 0 | record: a force in an idle cycle also raises the alarm |
 | 19 | arbitration watchdog | 7 / 0 | record: RREADY, BREADY or WVALID low for 4 times the limit raises no watchdog alarm |
 | 20 | sticky monitor and reset | 5 / 0 | |
@@ -112,6 +115,7 @@ Only the rules that decide the verdict are listed; the others were **not assesse
 * SP-11 flips the entry at the read pointer (the next one consumed), not every occupied position. There is no AW FIFO: the AW head is the write beat generator.
 * SP-13 and SP-17 flip address, ID, count, last and error state (the fields the plan names), not the address flip mask; `sfault` flips the main flip mask.
 * SP-17: the bank-arbiter shadow holds no state, so nothing is flipped there.
+* Items of the second plan that no test runs: upset of an error-flag copy; two fault sources in one cycle; watchdog limit 16 and watchdog per bank; uncorrectable words with WRAP or FIXED bursts, with every partial strobe or with several bad beats; B FIFO full while a bad burst ends; external stalls of 10 times the limit (4 times was run); "a read does not repair the memory"; uncorrectable word in one of several code words of a SRAM word; address fault on an RMW read; netlist inspection.
 * Alarm procedure, step 2: a flip is a direct assignment and is not read back; "state in use" is a condition on internal signals, not a proof of later use.
 
 #### 4.0.3 First plan (`00_plan/vplan.csv`, written by an agent whose context was not clean, section 12)
@@ -124,7 +128,7 @@ Only the rules that decide the verdict are listed; the others were **not assesse
 | 05, 07, 08 | FIFO, RMW state, credit source bits | partly | SP-11, 12, 15, 16 pass in simulation; planned formal proof not run |
 | 06 | head parity | partly | SP-13: bit 2 raised in every trial; burst and size (held as the address flip mask) are injected by `sfault` only, which does not assert the source bit |
 | 09 | watchdog boundary | partly | limits 17, 32, 64, 200; stalls of limit−8 / limit−4 and limit+8; the exact boundary cycle is not checked |
-| 10 | lockstep, main and shadow side | **failing** | SP-13 and SP-17 (4.3) |
+| 10 | lockstep, main and shadow side | partly | SP-13 and SP-17 pass (F28); not every main and shadow signal is flipped (4.0.2); no mutant removes a head compare |
 | 11 | ECC copy compare | partly | SP-18: every output bit of both copies, code word 0 only |
 | 12 | complement copies, either flop | partly | head-valid, UE accumulator and phase pairs; error-flag and R-FIFO late-bit pairs not; no formal |
 | 13 | alarm pulse, sticky, accumulate, clear | met | SP-20; flag delay and stickiness checked in every alarm trial |
@@ -164,15 +168,15 @@ In the SP campaign, no upset that caused a wrong result went without an alarm (c
 
 ### 4.3 Failures and quarantined tests
 
-No test is quarantined. Two obligations **fail** and are left failing; the expected values were not changed.
+No test is quarantined and no obligation fails on the final RTL. SP-13 and SP-17 **failed** at level 2 on the RTL before F28, with both sets of expected values:
 
-| Obligation | Observed (level 2, 5 builds) | Harm observed | What the engineer must decide |
-|---|---|---|---|
-| SP-13 `HEAD_STATE` | 32 of 800 upsets raised parity bit 2 but not lockstep bit 6. All are upsets of the read or write **beat counter** while the head is on its last beat | none (0 dangerous) | whether the counter belongs to the compared "head" state (the specification does not list it), or the RTL must compare it |
-| SP-17 `SHADOW_HEAD` | 30 of 920 upsets of the **shadow** beat counter on the last beat raised no alarm | none (the shadow drives no function) | same question |
-| SP-17 `SHADOW_CTRL` | 5 of 180 upsets of the shadow arbiter toggle raised no alarm; in all five no cycle with competing requests followed | none | whether an upset that is never used must be reported |
+| Obligation | Observed before F28 (level 2, 5 builds) | Harm observed | Resolution | Now |
+|---|---|---|---|---|
+| SP-13 `HEAD_STATE` | 32 of 800 upsets raised parity bit 2 but not lockstep bit 6: the read or write **beat counter** while the head was on its last beat | none (0 dangerous) | RTL: the counter is in the head compare (F28) | 0 of 800 missed |
+| SP-17 `SHADOW_HEAD` | 30 of 920 upsets of the **shadow** beat counter on the last beat raised no alarm | none (the shadow drives no function) | same | 0 of 920 missed |
+| SP-17 `SHADOW_CTRL` | 5 of 180 upsets of the shadow arbiter toggle raised no alarm; no cycle with competing requests followed | none | testbench: counted as never used, no RTL change (19.3) | 5 of 180 not exercised, 0 missed |
 
-The plan's own procedure says that an injection into state that is never used again is "NOT EXERCISED", not PASS. Cases of the three rows may fall under that sentence. They were **not** reclassified after the result was known.
+The third row rests on the sentence of the plan's procedure that an injection into state never used again is "NOT EXERCISED", not PASS. The classification was added after the result was known. Both resolutions were proposed by the author and asked for by the user on 2026-12-08. No engineer has reviewed them. The expected values of both sets were not changed.
 
 ### 4.4 Failure analysis (failures seen while building this result)
 
@@ -189,7 +193,7 @@ The plan's own procedure says that an injection into state that is never used ag
 | False UE and data errors with 64-bit data | model had 512 words for 10 index bits; SP-10 read and write regions overlapped | testbench | model and regions sized by data width | none |
 | SP-14 failed with byte code words on a strobed macro | no read-modify-write exists in that build | testbench | reported as N/A (19.3) | none |
 | Plan stimulus missing in the first version (FIFO empty / full, idle head, forced main signals, long external stalls) | testbench incomplete | testbench | added; states random timing never hit are targeted | none |
-| SP-13, SP-17 fail | 4.3 | open | none | needed |
+| SP-13, SP-17 failed at level 2 | beat counter not in the lockstep compare; upsets of a toggle never used again | design and testbench | F28; `never_used` class (4.3, 19.3) | none |
 
 ### 4.5 Review and feedback log
 
@@ -211,9 +215,9 @@ One incident, `../INTEGRITY_HOLD.md`. Retracted: "155/155" and "148/148" detecte
 |---|---|---|
 | line | 97/98 = 99.0 % | 98/98 = 100 % |
 | branch | 108/110 = 98.2 % | 110/110 = 100 % |
-| toggle | 8497/8878 = 95.7 % | 8691/8878 = 97.9 % |
+| toggle | 8577/8958 = 95.7 % | 8771/8958 = 97.9 % |
 
-Without `tb_ecc_func.sv` line coverage is 88.8 %: the code-matrix functions run only at elaboration in the RTL. `pu_*` runs collect no coverage. The number of toggle points grew from 7952 in the previous campaign because of the added configurations.
+Without `tb_ecc_func.sv` line coverage is 88.8 %: the code-matrix functions run only at elaboration in the RTL. `pu_*` runs collect no coverage. The number of toggle points grew from 7952 in the previous campaign because of the added configurations, and from 8878 to 8958 with the beat-count signals of F28.
 
 **Uncovered:** line and branch: the watchdog time-out of `m_vlsi_safe_mon.sv`, reached only with a force. Toggle: `m_vlsi_safe_mon.sv` is lowest (44.9 % without forced runs: watchdog counter bits and sticky source bits); every other file is at 95 % or more. Functional coverage and assertion coverage: not measured.
 
@@ -250,7 +254,7 @@ Fault injection writes flip a flop once by direct assignment; it is the fault un
 
 ## 11. Bugs and fixes
 
-`../../doc/BUG_FIX_REPORT.md`; F19–F27 are new in this work. F19, F26 and F27 are present in `main` today: F19 loses responses or data silently under a single upset at levels 1 and 2; F26 raises a false safety fault after reset at level 2; F27 leaves safety outputs undriven when the AR queue is not built.
+`../../doc/BUG_FIX_REPORT.md`; F19–F28 are new in this work. F19, F26, F27 and F28 are present in `main` today: F19 loses responses or data silently under a single upset at levels 1 and 2; F26 raises a false safety fault after reset at level 2; F27 leaves safety outputs undriven when the AR queue is not built; F28 lets an upset of the beat counter on the last beat pass the lockstep compare.
 
 ## 12. AI provenance
 
@@ -258,6 +262,7 @@ All code, documents and analysis of this work: Claude (Sonnet 5.5).
 
 * **SP plan and expected values** (`00_plan/spec_testplan.md`, `spec_expected.md`, `verification/spec_expected.svh`): an agent that opened one file, `00_plan/spec_extract.md`. Its context held a memory-index line reading "project notes" and the working-directory path, and no design fact. SHA-256 (first 16 digits), identical in the repository and in the agent's delivery folder: plan `10812db89142a739`, expected values `b89037233da10e29`, extract `06eb12f630c3eb5b`. The basis file (`spec_expected.md`, delivered as `b492c421d70c2359`) differs only in two lines where absolute local paths were shortened.
 * **Limits of that independence:** the extract was prepared by the main author, from sections of `DESIGN.md` that the RTL author had partly written; it restates the watchdog as "`PARA_SAFE_TMO` cycles without progress" (the document says limit + 1 with registered inputs) and leaves out section 6.2 and internal names. A first spec-only agent was discarded because its context held a line saying which signals were unprotected.
+* **Second set of expected values** (`00_plan/spec_b_testplan.md`, `spec_b_basis.md`, `verification/spec_expected_b.svh`): another agent that opened one file, sections 2 to 6 of `DESIGN.md` verbatim as they were before F28 (`00_plan/spec_b_input.md`). Its context held a memory-index line saying that safety bugs were found in this design; the line names no mechanism, signal or value (quoted in `spec_b_basis.md` section 4). SHA-256 (first 16 digits): expected values `04aa5c2d6dd42d23`, plan `1f4c3b5d80419401`, input `aaf2ecd2790f5729`, basis as delivered `98619d0f4435f2fa` (two lines with local paths changed in the repository).
 * **Testbench code** (`tb_spec_tests.svh`, `tb_spec_inject.svh`, `tb_axi_sram4.sv`, `tb_ecc_func.sv`): the main author, with the RTL in view. It decides where and when an upset is applied.
 * **First plan** (`verification_plan.md`, `requirements.txt`, `vplan.csv`): a separate agent given `DESIGN.md` and `README.md`, with one RTL-derived line in its context. Not treated as independent.
 
@@ -265,7 +270,7 @@ All code, documents and analysis of this work: Claude (Sonnet 5.5).
 
 ### 13.1 Residual risk
 
-* SP-13 and SP-17 are open: at level 2, some upsets of the main or shadow control state are not reported by lockstep. No wrong result was observed for them.
+* F28 is checked by the SP campaign that found the gap (it fails without the fix); no mutant removes the new compare. An upset of the shadow arbiter toggle that no later arbitration uses is not reported.
 * State never injected: checker flops of the return path and head parity bits, copies of the head error flags and of the R-FIFO late error bit, the shadow flip mask, the watchdog counter, the monitor register.
 * Detection latency is unknown: an alarm may rise after the wrong data has left the interface.
 * The watchdog does not report a master that holds RREADY, BREADY or WVALID low; whether it should is not specified.
@@ -276,7 +281,7 @@ All code, documents and analysis of this work: Claude (Sonnet 5.5).
 
 ### 13.2 Open items
 
-Engineer decision on SP-13 / SP-17; engineer review (R-285, R-244, R-284); gates; `dv_spec.md`; the ambiguities listed in `00_plan/spec_expected.md` and plan questions Q01–Q15; obligations marked partly; STA; waveforms; approval of 19.3.
+Engineer review (R-285, R-244, R-284), including F28 and the never-used classification; gates; `dv_spec.md`; the ambiguities listed in `00_plan/spec_expected.md` and `spec_b_basis.md` section 3 and plan questions Q01–Q15; obligations marked partly; items of 4.0.2; STA; waveforms; approval of 19.3.
 
 ### 13.3 Sign-off
 
@@ -293,13 +298,14 @@ No closure database. Reference values: scoreboard memory in the testbench; code-
 ## 16. Anti-false-closure evidence
 
 * Old RTL under the final injection method: 160 silent (level 1), 147 silent (level 2), 27 early alarms (level 2).
+* RTL before F28 under the SP campaign: SP-13 and SP-17 fail, with both sets of expected values.
 * Mutants m15–m21 remove or disconnect each new check, qualification or tie-off; all killed; controls pass.
 * Every alarm trial of the SP campaign first runs the same traffic without the upset and requires no alarm.
 * The closure and evidence scripts of the skill were not run.
 
 ## 17. Replay
 
-From `verification/`: `./run_spec.sh`, `./run_regress4.sh`, `./run_mutants4.sh`, `./run_cov4.sh` (the first and last need a C++ compiler; paths through `VERILATOR_ROOT`, `CXX_BIN`, `PYTHON`). Seeds are in the scripts. Builds go to the temporary directory. One SP obligation alone: `PLUS=+SP=13 ./run_spec1.sh s2 spec 1 7 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2`.
+From `verification/`, one script at a time: `./run_spec.sh`, `EXPSET=b ./run_spec.sh`, `./run_regress4.sh`, `./run_mutants4.sh`, `./run_cov4.sh` (the first and last need a C++ compiler; paths through `VERILATOR_ROOT`, `CXX_BIN`, `PYTHON`). Seeds are in the scripts. Builds go to the temporary directory and are deleted after the run, as are raw coverage data and the logs of passing runs (`KEEP=1` keeps them). One SP obligation alone: `PLUS=+SP=13 ./run_spec1.sh s2 spec 1 7 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2`.
 
 ## 18. Reusable generation
 
@@ -327,3 +333,4 @@ During injection (`sfault`, SP alarm trials and forces): read-credit invariant, 
 | SP-14: merge classes N/A in builds without read-modify-write | the state is never used there | removes a FAIL; no expected value changed |
 | SP-15 directed cases also allow source bit 0 | the case itself plants an uncorrectable word, which the specification reports on bit 0 | wider allowed set in two directed cases; set before the final campaign |
 | Targeted injection times for FIFO fill states and idle head | the plan asks for those states and random timing missed some | stronger |
+| SP-17: an upset of the shadow arbiter toggle with no later cycle of competing requests is counted as `never_used`, not as a miss | the state is never used; the plan's procedure calls this NOT EXERCISED | removes 5 missed cases of 180; no expected value changed; asked for by the user (2026-12-08), no engineer approval |
