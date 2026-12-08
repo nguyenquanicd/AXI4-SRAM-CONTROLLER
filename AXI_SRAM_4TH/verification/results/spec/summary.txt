@@ -1,0 +1,766 @@
+=== q0 spec+rand -DBWE=1 -DECC=0
+SPEC run DW=32 NB=1 FD=8 BWE=1 RMWF=0 ECC=0 GRAN=32 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=6428 new_bytes=28805
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09          PASS checks=352 failed=0 strobe_values=16
+SPEC SP-10 N/A
+SPEC SP-23 N/A
+SPEC SP-24          PASS checks=1 failed=0 FD=8
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=5345 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=1 RMWF=0 ECC=0 GRAN=32  checks=262206 errors=0 rmw=0 ce=0 ue=0
+STAT bursts=6591 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=1 RMWF=0 ECC=0 GRAN=32  checks=1011056 errors=0 rmw=0 ce=0 ue=0
+=== q0_fd4 spec -DBWE=1 -DECC=0 -DFD=4
+SPEC run DW=32 NB=1 FD=4 BWE=1 RMWF=0 ECC=0 GRAN=32 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=6152 new_bytes=29016
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09          PASS checks=352 failed=0 strobe_values=16
+SPEC SP-10 N/A
+SPEC SP-23 N/A
+SPEC SP-24          PASS checks=1 failed=0 FD=4
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=5345 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=4 BWE=1 RMWF=0 ECC=0 GRAN=32  checks=260983 errors=0 rmw=0 ce=0 ue=0
+=== r3 spec+rand -DBWE=0 -DECC=0
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=0 GRAN=32 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3163 rfifo_full_cycles=15884 port_violations=0
+SPEC SP-23 N/A
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=5778 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=0 GRAN=32  checks=328592 errors=0 rmw=4529 ce=0 ue=0
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=0 GRAN=32  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== r2 spec+rand -DBWE=0 -DECC=0 -DRMWF=1
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=1 ECC=0 GRAN=32 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=3467 new_bytes=30991
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=4210 rfifo_full_cycles=16470 port_violations=0
+SPEC SP-23 N/A
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=5778 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=1 ECC=0 GRAN=32  checks=332344 errors=0 rmw=4586 ce=0 ue=0
+STAT bursts=6643 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=1 ECC=0 GRAN=32  checks=975412 errors=0 rmw=13336 ce=0 ue=0
+=== e32b0 spec+rand -DBWE=0 -DECC=1 -DGRAN=32
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=208 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=79 failed=0 
+SPEC SP-06          PASS checks=2964 failed=0 pairs=2964
+SPEC SP-07          PASS checks=156 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=131 ce=68 silent=1)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3144 rfifo_full_cycles=14624 port_violations=0
+SPEC SP-23          PASS checks=81 failed=0 word_bits=39
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=10032 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=770217 errors=0 rmw=4673 ce=146 ue=3190
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== e32b1 spec+rand -DBWE=1 -DECC=1 -DGRAN=32
+SPEC run DW=32 NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=208 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=79 failed=0 
+SPEC SP-06          PASS checks=2964 failed=0 pairs=2964
+SPEC SP-07          PASS checks=156 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=131 ce=68 silent=1)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=39
+SPEC SP-24 N/A
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=9598 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32  checks=703167 errors=0 rmw=2113 ce=146 ue=3190
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== e16b0 spec+rand -DBWE=0 -DECC=1 -DGRAN=16
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=208 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=90 failed=0 
+SPEC SP-06          PASS checks=924 failed=0 pairs=924
+SPEC SP-07          PASS checks=88 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=124 ce=74 silent=2)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3147 rfifo_full_cycles=16089 port_violations=0
+SPEC SP-23          PASS checks=81 failed=0 word_bits=44
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=7947 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16  checks=722401 errors=0 rmw=4656 ce=141 ue=1143
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== e16b1 spec+rand -DBWE=1 -DECC=1 -DGRAN=16
+SPEC run DW=32 NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=16 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7671 new_bytes=26749
+SPEC SP-02          PASS checks=208 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=90 failed=0 
+SPEC SP-06          PASS checks=924 failed=0 pairs=924
+SPEC SP-07          PASS checks=110 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=125 ce=72 silent=3)
+SPEC SP-09          PASS checks=328 failed=0 strobe_values=16
+SPEC SP-10 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=44
+SPEC SP-24 N/A
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=7557 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=16  checks=676522 errors=0 rmw=1786 ce=139 ue=1144
+STAT bursts=6848 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=16  checks=910937 errors=0 rmw=12687 ce=0 ue=0
+=== e8b0 spec+rand -DBWE=0 -DECC=1 -DGRAN=8
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=8 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=208 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=114 failed=0 
+SPEC SP-06          PASS checks=364 failed=0 pairs=364
+SPEC SP-07          PASS checks=56 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=150 ce=49 silent=1)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3146 rfifo_full_cycles=15809 port_violations=0
+SPEC SP-23          PASS checks=81 failed=0 word_bits=56
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=7375 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=8  checks=704439 errors=0 rmw=4648 ce=120 ue=609
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=8  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== e8b1 spec+rand -DBWE=1 -DECC=1 -DGRAN=8
+SPEC run DW=32 NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=6428 new_bytes=28805
+SPEC SP-02 N/A
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=114 failed=0 
+SPEC SP-06          PASS checks=364 failed=0 pairs=364
+SPEC SP-07 N/A
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=149 ce=48 silent=3)
+SPEC SP-09          PASS checks=352 failed=0 strobe_values=16
+SPEC SP-10 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=56
+SPEC SP-24 N/A
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=6588 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8  checks=597423 errors=0 rmw=0 ce=105 ue=588
+STAT bursts=6591 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8  checks=1011056 errors=0 rmw=0 ce=0 ue=0
+=== e64b0 spec+rand -DBWE=0 -DECC=1 -DGRAN=64 -DDWID=64
+SPEC run DW=64 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=64 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=17441 new_bytes=50477
+SPEC SP-02          PASS checks=208 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=145 failed=0 
+SPEC SP-06          PASS checks=10224 failed=0 pairs=10224
+SPEC SP-07          PASS checks=288 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=130 ce=66 silent=4)
+SPEC SP-09          PASS checks=5124 failed=0 strobe_values=256
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3183 rfifo_full_cycles=15719 port_violations=0
+SPEC SP-23          PASS checks=81 failed=0 word_bits=72
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=21744 strobe_patterns=256 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=64  checks=1940334 errors=0 rmw=5933 ce=210 ue=10449
+STAT bursts=6822 strobe_patterns=256 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=64  checks=949175 errors=0 rmw=17475 ce=0 ue=0
+=== e64b1 spec+rand -DBWE=1 -DECC=1 -DGRAN=64 -DDWID=64
+SPEC run DW=64 NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=64 ASIL=0 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=17441 new_bytes=50477
+SPEC SP-02          PASS checks=208 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=148 failed=0 
+SPEC SP-05          PASS checks=145 failed=0 
+SPEC SP-06          PASS checks=10224 failed=0 pairs=10224
+SPEC SP-07          PASS checks=288 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=130 ce=66 silent=4)
+SPEC SP-09          PASS checks=5124 failed=0 strobe_values=256
+SPEC SP-10 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=72
+SPEC SP-24 N/A
+SPEC SP-21          PASS checks=2 failed=0 
+STAT bursts=21310 strobe_patterns=256 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=64  checks=1871107 errors=0 rmw=3373 ce=210 ue=10449
+STAT bursts=6822 strobe_patterns=256 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=64  checks=949175 errors=0 rmw=17475 ce=0 ue=0
+=== s1b0 spec+rand -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32 ASIL=1 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=288 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=196 failed=0 
+SPEC SP-05          PASS checks=79 failed=0 
+SPEC SP-06          PASS checks=2964 failed=0 pairs=2964
+SPEC SP-07          PASS checks=156 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=131 ce=68 silent=1)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3144 rfifo_full_cycles=14624 port_violations=0
+  CLASS FIFO_ENTRY       L1 trials=137 not_live=0 dangerous=110 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L1 trials=192 not_live=0 dangerous=154 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L1 trials=192 not_live=0 dangerous=99 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  N/A (state does not exist in this build)
+SPEC SP-12          PASS checks=34 failed=0 
+  CLASS HEAD_STATE       L1 trials=160 not_live=0 dangerous=154 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID       L1 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          PASS checks=31 failed=0 
+  CLASS RET_TAG          L1 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         N/A (state does not exist in this build)
+  CLASS MERGE_REG        L1 trials=32 not_live=0 dangerous=19 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_COPY       L1 trials=32 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_BAD_0to1     L1 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-14          PASS checks=39 failed=0 
+  CLASS UE_ACCUM         L1 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L1 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L1 trials=24 not_live=0 dangerous=14 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=39 failed=0 
+  CLASS CREDIT           L1 trials=36 not_live=0 dangerous=14 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    N/A (state does not exist in this build)
+SPEC SP-16          PASS checks=7 failed=0 
+SPEC SP-17 N/A
+SPEC SP-18 N/A
+SPEC SP-19          PASS checks=19 failed=0 limit=64 (record only, watchdog bit after 4x the limit of RREADY low=0 BREADY low=0 WVALID low=0)
+SPEC SP-20          PASS checks=5 failed=0 
+SPEC SP-23          PASS checks=81 failed=0 word_bits=39
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+STAT bursts=62081 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=4620580 errors=0 rmw=90807 ce=151 ue=3201
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== s1b1 spec+rand -DBWE=1 -DECC=1 -DGRAN=32 -DASIL=1
+SPEC run DW=32 NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32 ASIL=1 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=288 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=196 failed=0 
+SPEC SP-05          PASS checks=79 failed=0 
+SPEC SP-06          PASS checks=2964 failed=0 pairs=2964
+SPEC SP-07          PASS checks=156 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=131 ce=68 silent=1)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10 N/A
+  CLASS FIFO_ENTRY       L1 trials=137 not_live=0 dangerous=110 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L1 trials=192 not_live=0 dangerous=154 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L1 trials=192 not_live=0 dangerous=99 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  N/A (state does not exist in this build)
+SPEC SP-12          PASS checks=34 failed=0 
+  CLASS HEAD_STATE       L1 trials=160 not_live=0 dangerous=154 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID       L1 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          PASS checks=31 failed=0 
+  CLASS RET_TAG          L1 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         N/A (state does not exist in this build)
+  CLASS MERGE_REG        L1 trials=32 not_live=0 dangerous=19 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_COPY       L1 trials=32 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_BAD_0to1     L1 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-14          PASS checks=39 failed=0 
+  CLASS UE_ACCUM         L1 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L1 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L1 trials=24 not_live=0 dangerous=14 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=39 failed=0 
+  CLASS CREDIT           L1 trials=36 not_live=0 dangerous=14 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    N/A (state does not exist in this build)
+SPEC SP-16          PASS checks=7 failed=0 
+SPEC SP-17 N/A
+SPEC SP-18 N/A
+SPEC SP-19          PASS checks=19 failed=0 limit=64 (record only, watchdog bit after 4x the limit of RREADY low=0 BREADY low=0 WVALID low=0)
+SPEC SP-20          PASS checks=5 failed=0 
+SPEC SP-23          PASS checks=81 failed=0 word_bits=39
+SPEC SP-24 N/A
+STAT bursts=61647 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32  checks=4553530 errors=0 rmw=88247 ce=151 ue=3201
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== s2b0 spec+rand -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32 ASIL=2 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=288 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=196 failed=0 
+SPEC SP-05          PASS checks=79 failed=0 
+SPEC SP-06          PASS checks=2964 failed=0 pairs=2964
+SPEC SP-07          PASS checks=156 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=131 ce=68 silent=1)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3144 rfifo_full_cycles=14624 port_violations=0
+  CLASS FIFO_ENTRY       L2 trials=137 not_live=0 dangerous=110 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L2 trials=192 not_live=0 dangerous=154 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L2 trials=192 not_live=0 dangerous=99 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  L2 trials=96 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-12          PASS checks=47 failed=0 
+    miss HEAD_STATE target 2 bit 0 seed 1662: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    miss HEAD_STATE target 2 bit 3 seed 1665: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    miss HEAD_STATE target 2 bit 5 seed 1667: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=34
+    miss HEAD_STATE target 2 bit 9 seed 1671: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    HEAD_STATE target 2: 4 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss HEAD_STATE target 7 bit 4 seed 1746: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    miss HEAD_STATE target 7 bit 6 seed 1748: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=22
+    miss HEAD_STATE target 7 bit 10 seed 1752: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    HEAD_STATE target 7: 3 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS HEAD_STATE       L2 trials=160 not_live=0 dangerous=150 miss=7 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: HEAD_STATE: required source bit missing (src=01000100 flt=1)
+  CLASS HEAD_VALID       L2 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          FAIL checks=31 failed=1 
+  CLASS RET_TAG          L2 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         N/A (state does not exist in this build)
+  CLASS MERGE_REG        L2 trials=32 not_live=0 dangerous=22 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_COPY       L2 trials=32 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_BAD_0to1     L2 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-14          PASS checks=39 failed=0 
+  CLASS UE_ACCUM         L2 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L2 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L2 trials=24 not_live=0 dangerous=16 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=39 failed=0 
+  CLASS CREDIT           L2 trials=36 not_live=0 dangerous=14 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    L2 trials=36 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-16          PASS checks=13 failed=0 
+    miss SHADOW_HEAD target 2 bit 6 seed 2145: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    miss SHADOW_HEAD target 2 bit 8 seed 2147: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    miss SHADOW_HEAD target 2 bit 9 seed 2148: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    SHADOW_HEAD target 2: 3 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss SHADOW_HEAD target 7 bit 0 seed 2219: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=95
+    miss SHADOW_HEAD target 7 bit 4 seed 2223: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=7
+    SHADOW_HEAD target 7: 2 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_HEAD      L2 trials=184 not_live=0 dangerous=0 miss=5 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_HEAD: required source bit missing (src=01000000 flt=1)
+    miss SHADOW_CTRL target 0 bit 10 seed 2289: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=0 contended_cycles_after=0
+    SHADOW_CTRL target 0: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_CTRL      L2 trials=36 not_live=0 dangerous=0 miss=1 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_CTRL: required source bit missing (src=01000000 flt=1)
+SPEC SP-17          FAIL checks=25 failed=2 (the bank-arbiter shadow has no state; record only: forced main control signals detected on bit 6 in 24 of 24 cases)
+SPEC SP-18          PASS checks=984 failed=0 forced_used_cycles=164 idle_forces_with_alarm=4 of 4
+SPEC SP-19          PASS checks=19 failed=0 limit=64 (record only, watchdog bit after 4x the limit of RREADY low=0 BREADY low=0 WVALID low=0)
+SPEC SP-20          PASS checks=5 failed=0 
+SPEC SP-23          PASS checks=81 failed=0 word_bits=39
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+STAT bursts=83524 strobe_patterns=16 port_violations=0
+TB FAIL  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=6271340 errors=3 rmw=124976 ce=150 ue=3204
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== s2b1 spec+rand -DBWE=1 -DECC=1 -DGRAN=32 -DASIL=2
+SPEC run DW=32 NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32 ASIL=2 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=7992 new_bytes=25882
+SPEC SP-02          PASS checks=288 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=196 failed=0 
+SPEC SP-05          PASS checks=79 failed=0 
+SPEC SP-06          PASS checks=2964 failed=0 pairs=2964
+SPEC SP-07          PASS checks=156 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=131 ce=68 silent=1)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10 N/A
+  CLASS FIFO_ENTRY       L2 trials=137 not_live=0 dangerous=110 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L2 trials=192 not_live=0 dangerous=154 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L2 trials=192 not_live=0 dangerous=99 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  L2 trials=96 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-12          PASS checks=47 failed=0 
+    miss HEAD_STATE target 2 bit 0 seed 1662: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    miss HEAD_STATE target 2 bit 3 seed 1665: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    miss HEAD_STATE target 2 bit 5 seed 1667: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=34
+    miss HEAD_STATE target 2 bit 9 seed 1671: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    HEAD_STATE target 2: 4 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss HEAD_STATE target 7 bit 4 seed 1746: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    miss HEAD_STATE target 7 bit 6 seed 1748: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=22
+    miss HEAD_STATE target 7 bit 10 seed 1752: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    HEAD_STATE target 7: 3 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS HEAD_STATE       L2 trials=160 not_live=0 dangerous=150 miss=7 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: HEAD_STATE: required source bit missing (src=01000100 flt=1)
+  CLASS HEAD_VALID       L2 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          FAIL checks=31 failed=1 
+  CLASS RET_TAG          L2 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         N/A (state does not exist in this build)
+  CLASS MERGE_REG        L2 trials=32 not_live=0 dangerous=22 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_COPY       L2 trials=32 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_BAD_0to1     L2 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-14          PASS checks=39 failed=0 
+  CLASS UE_ACCUM         L2 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L2 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L2 trials=24 not_live=0 dangerous=16 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=39 failed=0 
+  CLASS CREDIT           L2 trials=36 not_live=0 dangerous=14 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    L2 trials=36 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-16          PASS checks=13 failed=0 
+    miss SHADOW_HEAD target 2 bit 6 seed 2145: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    miss SHADOW_HEAD target 2 bit 8 seed 2147: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    miss SHADOW_HEAD target 2 bit 9 seed 2148: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    SHADOW_HEAD target 2: 3 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss SHADOW_HEAD target 7 bit 0 seed 2219: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=95
+    miss SHADOW_HEAD target 7 bit 4 seed 2223: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=7
+    SHADOW_HEAD target 7: 2 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_HEAD      L2 trials=184 not_live=0 dangerous=0 miss=5 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_HEAD: required source bit missing (src=01000000 flt=1)
+    miss SHADOW_CTRL target 0 bit 10 seed 2289: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=0 contended_cycles_after=0
+    SHADOW_CTRL target 0: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_CTRL      L2 trials=36 not_live=0 dangerous=0 miss=1 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_CTRL: required source bit missing (src=01000000 flt=1)
+SPEC SP-17          FAIL checks=25 failed=2 (the bank-arbiter shadow has no state; record only: forced main control signals detected on bit 6 in 24 of 24 cases)
+SPEC SP-18          PASS checks=984 failed=0 forced_used_cycles=164 idle_forces_with_alarm=4 of 4
+SPEC SP-19          PASS checks=19 failed=0 limit=64 (record only, watchdog bit after 4x the limit of RREADY low=0 BREADY low=0 WVALID low=0)
+SPEC SP-20          PASS checks=5 failed=0 
+SPEC SP-23          PASS checks=81 failed=0 word_bits=39
+SPEC SP-24 N/A
+STAT bursts=83090 strobe_patterns=16 port_violations=0
+TB FAIL  mode=spec NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32  checks=6204290 errors=3 rmw=122416 ce=150 ue=3204
+STAT bursts=6702 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=32  checks=973159 errors=0 rmw=11169 ce=0 ue=0
+=== s1x16 spec+rand -DBWE=0 -DECC=1 -DGRAN=16 -DNB=2 -DASIL=1
+SPEC run DW=32 NB=2 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16 ASIL=1 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=6397 new_bytes=28473
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09 N/A
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3052 rfifo_full_cycles=15367 port_violations=0
+  CLASS FIFO_ENTRY       L1 trials=137 not_live=0 dangerous=107 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L1 trials=192 not_live=0 dangerous=153 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L1 trials=192 not_live=0 dangerous=103 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  N/A (state does not exist in this build)
+SPEC SP-12          PASS checks=34 failed=0 
+  CLASS HEAD_STATE       L1 trials=160 not_live=0 dangerous=148 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID       L1 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          PASS checks=31 failed=0 
+  CLASS RET_TAG          L1 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         L1 trials=12 not_live=0 dangerous=11 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_REG        L1 trials=32 not_live=0 dangerous=21 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_COPY       L1 trials=32 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_BAD_0to1     L1 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-14          PASS checks=33 failed=0 
+  CLASS UE_ACCUM         L1 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L1 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L1 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=26 failed=0 
+  CLASS CREDIT           L1 trials=36 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    N/A (state does not exist in this build)
+SPEC SP-16          PASS checks=7 failed=0 
+SPEC SP-17 N/A
+SPEC SP-18 N/A
+SPEC SP-19 N/A
+SPEC SP-20 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=44
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+STAT bursts=58487 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=2 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16  checks=4187870 errors=0 rmw=91959 ce=5 ue=13
+STAT bursts=6882 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=2 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16  checks=918259 errors=0 rmw=12802 ce=0 ue=0
+=== s1x8 spec+rand -DBWE=1 -DECC=1 -DGRAN=8 -DNB=2 -DASIL=1
+SPEC run DW=32 NB=2 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8 ASIL=1 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=6688 new_bytes=27800
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09 N/A
+SPEC SP-10 N/A
+  CLASS FIFO_ENTRY       L1 trials=135 not_live=0 dangerous=119 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L1 trials=192 not_live=0 dangerous=153 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L1 trials=192 not_live=0 dangerous=106 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  N/A (state does not exist in this build)
+SPEC SP-12          PASS checks=34 failed=0 
+  CLASS HEAD_STATE       L1 trials=160 not_live=0 dangerous=149 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID       L1 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          PASS checks=31 failed=0 
+  CLASS RET_TAG          L1 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         L1 trials=12 not_live=0 dangerous=9 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_REG        N/A (state does not exist in this build)
+  CLASS MERGE_COPY       N/A (state does not exist in this build)
+  CLASS RMW_BAD_0to1     N/A (state does not exist in this build)
+SPEC SP-14          PASS checks=14 failed=0 
+  CLASS UE_ACCUM         L1 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L1 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L1 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L1 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=26 failed=0 
+  CLASS CREDIT           L1 trials=36 not_live=0 dangerous=16 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    N/A (state does not exist in this build)
+SPEC SP-16          PASS checks=7 failed=0 
+SPEC SP-17 N/A
+SPEC SP-18 N/A
+SPEC SP-19 N/A
+SPEC SP-20 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=56
+SPEC SP-24 N/A
+STAT bursts=53674 strobe_patterns=16 port_violations=0
+TB PASS  mode=spec NB=2 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8  checks=3737879 errors=0 rmw=0 ce=8 ue=11
+STAT bursts=6829 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=2 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8  checks=1031443 errors=0 rmw=0 ce=0 ue=0
+=== s2x16 spec+rand -DBWE=0 -DECC=1 -DGRAN=16 -DNB=2 -DASIL=2
+SPEC run DW=32 NB=2 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16 ASIL=2 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=6397 new_bytes=28473
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09 N/A
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3052 rfifo_full_cycles=15367 port_violations=0
+  CLASS FIFO_ENTRY       L2 trials=137 not_live=0 dangerous=107 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L2 trials=192 not_live=0 dangerous=153 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L2 trials=192 not_live=0 dangerous=103 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  L2 trials=96 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-12          PASS checks=47 failed=0 
+    miss HEAD_STATE target 2 bit 3 seed 1671: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=2
+    miss HEAD_STATE target 2 bit 10 seed 1678: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    HEAD_STATE target 2: 2 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss HEAD_STATE target 7 bit 1 seed 1749: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=6
+    miss HEAD_STATE target 7 bit 2 seed 1750: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=53
+    miss HEAD_STATE target 7 bit 7 seed 1755: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=5
+    miss HEAD_STATE target 7 bit 10 seed 1758: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    HEAD_STATE target 7: 4 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS HEAD_STATE       L2 trials=160 not_live=0 dangerous=150 miss=6 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: HEAD_STATE: required source bit missing (src=01000100 flt=1)
+  CLASS HEAD_VALID       L2 trials=24 not_live=0 dangerous=19 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          FAIL checks=31 failed=1 
+  CLASS RET_TAG          L2 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         L2 trials=12 not_live=0 dangerous=11 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_REG        L2 trials=32 not_live=0 dangerous=21 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_COPY       L2 trials=32 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_BAD_0to1     L2 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-14          PASS checks=33 failed=0 
+  CLASS UE_ACCUM         L2 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L2 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L2 trials=24 not_live=0 dangerous=16 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=26 failed=0 
+  CLASS CREDIT           L2 trials=36 not_live=0 dangerous=19 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    L2 trials=36 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-16          PASS checks=13 failed=0 
+    miss SHADOW_HEAD target 2 bit 0 seed 2157: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=6
+    miss SHADOW_HEAD target 2 bit 6 seed 2163: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=2
+    SHADOW_HEAD target 2: 2 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss SHADOW_HEAD target 7 bit 8 seed 2245: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=6
+    SHADOW_HEAD target 7: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_HEAD      L2 trials=184 not_live=0 dangerous=0 miss=3 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_HEAD: required source bit missing (src=01000000 flt=1)
+    miss SHADOW_CTRL target 0 bit 7 seed 2304: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=0
+    SHADOW_CTRL target 0: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_CTRL      L2 trials=36 not_live=0 dangerous=0 miss=1 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_CTRL: required source bit missing (src=01000000 flt=1)
+SPEC SP-17          FAIL checks=25 failed=2 (the bank-arbiter shadow has no state; record only: forced main control signals detected on bit 6 in 24 of 24 cases)
+SPEC SP-18          PASS checks=576 failed=0 forced_used_cycles=96 idle_forces_with_alarm=4 of 4
+SPEC SP-19 N/A
+SPEC SP-20 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=44
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+STAT bursts=79127 strobe_patterns=16 port_violations=0
+TB FAIL  mode=spec NB=2 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16  checks=5754543 errors=3 rmw=125388 ce=8 ue=16
+STAT bursts=6882 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=2 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=16  checks=918259 errors=0 rmw=12802 ce=0 ue=0
+=== s2x8 spec+rand -DBWE=1 -DECC=1 -DGRAN=8 -DNB=2 -DASIL=2
+SPEC run DW=32 NB=2 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8 ASIL=2 TMO=64 ARQ=4
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=6688 new_bytes=27800
+SPEC SP-02 N/A
+SPEC SP-04 N/A
+SPEC SP-05 N/A
+SPEC SP-06 N/A
+SPEC SP-07 N/A
+SPEC SP-08 N/A
+SPEC SP-09 N/A
+SPEC SP-10 N/A
+  CLASS FIFO_ENTRY       L2 trials=135 not_live=0 dangerous=119 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=9 failed=0 
+  CLASS FIFO_POINTER     L2 trials=192 not_live=0 dangerous=153 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L2 trials=192 not_live=0 dangerous=106 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  L2 trials=96 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-12          PASS checks=47 failed=0 
+    miss HEAD_STATE target 2 bit 0 seed 1671: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    miss HEAD_STATE target 2 bit 1 seed 1672: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=8
+    miss HEAD_STATE target 2 bit 3 seed 1674: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=0
+    miss HEAD_STATE target 2 bit 6 seed 1677: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    miss HEAD_STATE target 2 bit 9 seed 1680: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    HEAD_STATE target 2: 5 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss HEAD_STATE target 7 bit 1 seed 1752: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=5
+    HEAD_STATE target 7: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS HEAD_STATE       L2 trials=160 not_live=0 dangerous=150 miss=6 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: HEAD_STATE: required source bit missing (src=01000100 flt=1)
+  CLASS HEAD_VALID       L2 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          FAIL checks=31 failed=1 
+  CLASS RET_TAG          L2 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         L2 trials=12 not_live=0 dangerous=10 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_REG        N/A (state does not exist in this build)
+  CLASS MERGE_COPY       N/A (state does not exist in this build)
+  CLASS RMW_BAD_0to1     N/A (state does not exist in this build)
+SPEC SP-14          PASS checks=14 failed=0 
+  CLASS UE_ACCUM         L2 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L2 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L2 trials=24 not_live=0 dangerous=13 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=26 failed=0 
+  CLASS CREDIT           L2 trials=36 not_live=0 dangerous=16 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    L2 trials=36 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-16          PASS checks=13 failed=0 
+    miss SHADOW_HEAD target 2 bit 1 seed 2076: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    miss SHADOW_HEAD target 2 bit 4 seed 2079: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=2
+    miss SHADOW_HEAD target 2 bit 6 seed 2081: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=2
+    miss SHADOW_HEAD target 2 bit 7 seed 2082: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=0
+    miss SHADOW_HEAD target 2 bit 8 seed 2083: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=48
+    miss SHADOW_HEAD target 2 bit 10 seed 2085: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=3
+    SHADOW_HEAD target 2: 6 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss SHADOW_HEAD target 7 bit 5 seed 2160: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=7
+    SHADOW_HEAD target 7: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_HEAD      L2 trials=184 not_live=0 dangerous=0 miss=7 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_HEAD: required source bit missing (src=01000000 flt=1)
+    miss SHADOW_CTRL target 0 bit 2 seed 2217: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=0
+    SHADOW_CTRL target 0: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_CTRL      L2 trials=36 not_live=0 dangerous=0 miss=1 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_CTRL: required source bit missing (src=01000000 flt=1)
+SPEC SP-17          FAIL checks=25 failed=2 (the bank-arbiter shadow has no state; record only: forced main control signals detected on bit 6 in 24 of 24 cases)
+SPEC SP-18          PASS checks=192 failed=0 forced_used_cycles=32 idle_forces_with_alarm=4 of 4
+SPEC SP-19 N/A
+SPEC SP-20 N/A
+SPEC SP-23          PASS checks=81 failed=0 word_bits=56
+SPEC SP-24 N/A
+STAT bursts=73591 strobe_patterns=16 port_violations=0
+TB FAIL  mode=spec NB=2 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8  checks=5241332 errors=3 rmw=0 ce=6 ue=15
+STAT bursts=6829 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=2 FD=8 BWE=1 RMWF=0 ECC=1 GRAN=8  checks=1031443 errors=0 rmw=0 ce=0 ue=0
+=== s1_t32 sp19 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1 -DTMO=32
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32 ASIL=1 TMO=32 ARQ=4
+SPEC SP-19          PASS checks=19 failed=0 limit=32 (record only, watchdog bit after 4x the limit of RREADY low=0 BREADY low=0 WVALID low=0)
+STAT bursts=23 strobe_patterns=1 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=487 errors=0 rmw=0 ce=0 ue=0
+=== s2_t32 sp19 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DTMO=32
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32 ASIL=2 TMO=32 ARQ=4
+SPEC SP-19          PASS checks=19 failed=0 limit=32 (record only, watchdog bit after 4x the limit of RREADY low=0 BREADY low=0 WVALID low=0)
+STAT bursts=23 strobe_patterns=1 port_violations=0
+TB PASS  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=487 errors=0 rmw=0 ce=0 ue=0
+=== s1_fd4 rand -DBWE=0 -DECC=1 -DGRAN=32 -DFD=4 -DASIL=1
+STAT bursts=6809 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=4 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=980154 errors=0 rmw=15773 ce=0 ue=0
+=== s2_fd16 rand -DBWE=0 -DECC=1 -DGRAN=32 -DFD=16 -DASIL=2
+STAT bursts=6890 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=16 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=1042647 errors=0 rmw=16289 ce=0 ue=0
+=== s1_arq0 rand -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1 -DARQ0
+STAT bursts=6819 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=1027035 errors=0 rmw=14334 ce=0 ue=0
+=== s2_arq0 spec+rand -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DARQ0
+SPEC run DW=32 NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32 ASIL=2 TMO=64 ARQ=0
+SPEC SP-01-overlap          PASS checks=61 failed=0 old_bytes=8466 new_bytes=26814
+SPEC SP-02          PASS checks=288 failed=0 (wstrb=0 over bad word, record only: BRESP=00 ue_cycles=0)
+SPEC SP-04          PASS checks=196 failed=0 
+SPEC SP-05          PASS checks=79 failed=0 
+SPEC SP-06          PASS checks=2964 failed=0 pairs=2964
+SPEC SP-07          PASS checks=156 failed=0 
+SPEC SP-08          PASS checks=55 failed=0 (3+ bit differences, record only: n=200 ue=129 ce=69 silent=2)
+SPEC SP-09          PASS checks=324 failed=0 strobe_values=16
+SPEC SP-10          PASS checks=25 failed=0 rmw_start_with_read_waiting=3051 rfifo_full_cycles=15315 port_violations=0
+  CLASS FIFO_ENTRY       L2 trials=88 not_live=0 dangerous=59 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-11          PASS checks=8 failed=0 
+  CLASS FIFO_POINTER     L2 trials=144 not_live=0 dangerous=123 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_FLAG        L2 trials=144 not_live=0 dangerous=75 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS FIFO_PTR_SHADOW  L2 trials=72 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-12          PASS checks=39 failed=0 
+    miss HEAD_STATE target 2 bit 2 seed 1496: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=92
+    miss HEAD_STATE target 2 bit 3 seed 1497: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=12
+    miss HEAD_STATE target 2 bit 9 seed 1503: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=9
+    HEAD_STATE target 2: 3 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss HEAD_STATE target 7 bit 3 seed 1577: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=55
+    miss HEAD_STATE target 7 bit 4 seed 1578: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=2
+    miss HEAD_STATE target 7 bit 7 seed 1581: src=00000100 must=01000100 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=1
+    HEAD_STATE target 7: 3 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS HEAD_STATE       L2 trials=160 not_live=0 dangerous=150 miss=6 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: HEAD_STATE: required source bit missing (src=01000100 flt=1)
+  CLASS HEAD_VALID       L2 trials=24 not_live=0 dangerous=18 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS HEAD_VALID_COPY  L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-13          FAIL checks=31 failed=1 
+  CLASS RET_TAG          L2 trials=36 not_live=0 dangerous=36 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RET_BANK         N/A (state does not exist in this build)
+  CLASS MERGE_REG        L2 trials=32 not_live=0 dangerous=16 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS MERGE_COPY       L2 trials=32 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_BAD_0to1     L2 trials=24 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-14          PASS checks=39 failed=0 
+  CLASS UE_ACCUM         L2 trials=12 not_live=0 dangerous=12 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS UE_ACCUM_COPY    L2 trials=12 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE        L2 trials=24 not_live=0 dangerous=15 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS RMW_PHASE_COPY   L2 trials=24 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-15          PASS checks=39 failed=0 
+  CLASS CREDIT           L2 trials=36 not_live=0 dangerous=14 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+  CLASS CREDIT_SHADOW    L2 trials=36 not_live=0 dangerous=0 miss=0 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+SPEC SP-16          PASS checks=13 failed=0 
+    miss SHADOW_HEAD target 2 bit 0 seed 1971: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=10
+    miss SHADOW_HEAD target 2 bit 1 seed 1972: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=102
+    miss SHADOW_HEAD target 2 bit 2 seed 1973: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=45
+    miss SHADOW_HEAD target 2 bit 3 seed 1974: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=0
+    miss SHADOW_HEAD target 2 bit 5 seed 1976: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=72
+    miss SHADOW_HEAD target 2 bit 9 seed 1980: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=2
+    SHADOW_HEAD target 2: 6 of 12 trials without the required bit (0 of them dangerous and silent)
+    miss SHADOW_HEAD target 7 bit 5 seed 2056: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=52
+    miss SHADOW_HEAD target 7 bit 7 seed 2058: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=8
+    miss SHADOW_HEAD target 7 bit 10 seed 2061: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=10
+    miss SHADOW_HEAD target 7 bit 11 seed 2062: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=45
+    SHADOW_HEAD target 7: 4 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_HEAD      L2 trials=184 not_live=0 dangerous=0 miss=10 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_HEAD: required source bit missing (src=01000000 flt=1)
+    miss SHADOW_CTRL target 0 bit 1 seed 2112: src=00000000 must=01000000 any=00000000 dangerous=0 last_beat_at_upset=1 contended_cycles_after=0
+    SHADOW_CTRL target 0: 1 of 12 trials without the required bit (0 of them dangerous and silent)
+  CLASS SHADOW_CTRL      L2 trials=36 not_live=0 dangerous=0 miss=1 extra=0(0) flt_lag=0 not_sticky=0 clean_run_bad=0 silent_dangerous=0
+    fail: SHADOW_CTRL: required source bit missing (src=01000000 flt=1)
+SPEC SP-17          FAIL checks=25 failed=2 (the bank-arbiter shadow has no state; record only: forced main control signals detected on bit 6 in 24 of 24 cases)
+SPEC SP-18          PASS checks=984 failed=0 forced_used_cycles=164 idle_forces_with_alarm=4 of 4
+SPEC SP-19          PASS checks=19 failed=0 limit=64 (record only, watchdog bit after 4x the limit of RREADY low=0 BREADY low=0 WVALID low=0)
+SPEC SP-20          PASS checks=5 failed=0 
+SPEC SP-23          PASS checks=81 failed=0 word_bits=39
+SPEC SP-24          PASS checks=2 failed=0 FD=8
+STAT bursts=74327 strobe_patterns=16 port_violations=0
+TB FAIL  mode=spec NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=5624562 errors=3 rmw=109112 ce=153 ue=3200
+STAT bursts=6673 strobe_patterns=16 port_violations=0
+TB PASS  mode=rand NB=1 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=973040 errors=0 rmw=13699 ce=0 ue=0
+=== SP-22 elaboration guards
+  level=1 ecc=1 gran=32 dw=32 : legal, silent -> ok
+  level=1 ecc=0 gran=32 dw=32 : illegal, reported -> ok
+  level=1 ecc=1 gran=64 dw=64 : illegal, reported -> ok
+  level=1 ecc=1 gran=32 dw=64 : illegal, reported -> ok
+  level=2 ecc=1 gran=32 dw=32 : legal, silent -> ok
+  level=2 ecc=0 gran=32 dw=32 : illegal, reported -> ok
+  level=2 ecc=1 gran=64 dw=64 : illegal, reported -> ok
+  level=2 ecc=1 gran=32 dw=64 : illegal, reported -> ok
+SPEC SP-22 PASS checks=8 failed=0
+DONE status=0

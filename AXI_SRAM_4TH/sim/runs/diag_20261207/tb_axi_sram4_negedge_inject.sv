@@ -1,0 +1,887 @@
+`timescale 1ns/1ps
+// Self-checking AXI4 master + scoreboard for m_vlsi_axi4_sram (works on baseline and optimized RTL).
+// +MODE=perf   : directed always-ready scenarios, prints cycles / beats-per-cycle / latency
+// +MODE=rand   : constrained-random traffic with random valid gaps / ready back-pressure
+// +MODE=fault  : ECC fault injection (single/double bit flips, address faults, RMW scrub / skip)
+// Compile-time: -DNB=<banks> -DFD=<PARA_FIFO_DEPTH> -DBWE=<macro has strobe> -DRMWF=<fast rmw>
+//               -DECC=<ecc on> -DGRAN=<ecc data bits> [-DOPT_PARAMS="..."]
+`ifndef ASIL
+ `define ASIL 0
+`endif
+`ifndef BWE
+ `define BWE 1
+`endif
+`ifndef RMWF
+ `define RMWF 0
+`endif
+`ifndef ECC
+ `define ECC 0
+`endif
+`ifndef GRAN
+ `define GRAN 32
+`endif
+`ifndef NB
+ `define NB 1
+`endif
+`ifndef FD
+ `define FD 8
+`endif
+
+module tb_axi_sram;
+  localparam int DW = 32, AW = 32, IW = 4, LW = 8;
+  localparam int SW = DW/8;
+  localparam int NB = `NB;
+  localparam int SRAM_BYTES = 4096;
+  localparam int BWE = `BWE, RMWF = `RMWF, ECC = `ECC, GRAN = `GRAN, IDX = 10;
+  localparam int NG  = ECC ? DW / GRAN : 1;
+  localparam int CB  = !ECC ? 0 : ((GRAN + IDX <= 4) ? 4 : (GRAN + IDX <= 11) ? 5 : (GRAN + IDX <= 26) ? 6 :
+                                   (GRAN + IDX <= 57) ? 7 : (GRAN + IDX <= 120) ? 8 : 9);
+  localparam int SDW = DW + NG * CB;
+  localparam int MGW = (BWE == 0) ? 1 : (ECC ? NG : SW);
+  localparam int GBM = SW / MGW;          // bytes per macro strobe group
+  localparam int GBE = ECC ? GRAN / 8 : SW; // bytes per ECC code word
+  localparam int WORDS = SRAM_BYTES / SW;
+  localparam int MAXT  = 2048;     // max bursts per table
+  localparam int MAXB  = 20000;    // max beats per table
+
+  logic clk = 0, rst_n = 0;
+  always #5 clk = ~clk;
+
+  // ---------------- DUT signals ----------------
+  logic [AW-1:0] awaddr;  logic awvalid, awready; logic [1:0] awburst; logic [LW-1:0] awlen; logic [IW-1:0] awid; logic [2:0] awsize;
+  logic [DW-1:0] wdata;   logic [SW-1:0] wstrb;   logic wvalid, wready, wlast;
+  logic [IW-1:0] bid;     logic [1:0] bresp;      logic bvalid, bready;
+  logic [AW-1:0] araddr;  logic arvalid, arready; logic [1:0] arburst; logic [LW-1:0] arlen; logic [IW-1:0] arid; logic [2:0] arsize;
+  logic [IW-1:0] rid;     logic [DW-1:0] rdata;   logic [1:0] rresp; logic rvalid, rlast, rready;
+
+  logic [NB-1:0][AW-1:0] s_addr; logic [NB-1:0][SDW-1:0] s_wdata; logic [NB-1:0][MGW-1:0] s_wstrb;
+  logic [NB-1:0] s_we, s_oe; logic [NB-1:0][SDW-1:0] s_rdata;
+  logic safe_ce, safe_ue, safe_flt; logic [7:0] safe_src;
+
+  m_vlsi_axi4_sram #(.PARA_DATA_WD(DW), .PARA_ADDR_WD(AW), .PARA_ID_WD(IW), .PARA_LEN_WD(LW),
+                     .PARA_FIFO_DEPTH(`FD), .PARA_NUM_BANKS(NB),
+                     .PARA_SRAM_BYTE_WE(BWE), .PARA_RMW_FAST(RMWF), .PARA_ECC_EN(ECC), .PARA_ECC_GRAN(GRAN), .PARA_SRAM_IDX_WD(IDX), .PARA_SAFETY_LEVEL(`ASIL), .PARA_SAFE_TMO(64)
+                     `ifdef OPT_PARAMS , `OPT_PARAMS `endif ) u_dut (
+    .i_clk(clk), .i_rst_n(rst_n),
+    .i_awaddr(awaddr), .i_awvalid(awvalid), .o_awready(awready), .i_awburst(awburst), .i_awlen(awlen), .i_awid(awid), .i_awsize(awsize),
+    .i_wdata(wdata), .i_wstrb(wstrb), .i_wvalid(wvalid), .o_wready(wready), .i_wlast(wlast),
+    .o_bid(bid), .o_bresp(bresp), .o_bvalid(bvalid), .i_bready(bready),
+    .i_araddr(araddr), .i_arvalid(arvalid), .o_arready(arready), .i_arburst(arburst), .i_arlen(arlen), .i_arid(arid), .i_arsize(arsize),
+    .o_rid(rid), .o_rdata(rdata), .o_rresp(rresp), .o_rvalid(rvalid), .o_rlast(rlast), .i_rready(rready),
+    .o_sram_addr(s_addr), .o_sram_wdata(s_wdata), .o_sram_wstrb(s_wstrb), .o_sram_we(s_we), .o_sram_oe(s_oe), .i_sram_rdata(s_rdata),
+    .o_safe_ce(safe_ce), .o_safe_ue(safe_ue), .o_safe_flt(safe_flt), .o_safe_src(safe_src));
+
+  generate for (genvar g = 0; g < NB; g++) begin : g_sram
+    m_vlsi_sram4 #(.PARA_DATA_WD(DW), .PARA_ADDR_WD(AW), .PARA_SRAM_BYTES(SRAM_BYTES), .PARA_SDW(SDW), .PARA_MGW(MGW),
+                   .PARA_ECC_EN(ECC), .PARA_GRAN(GRAN), .PARA_NG(NG), .PARA_CB(CB), .PARA_IDX_WD(IDX)) u_sram (
+      .i_clk(clk), .i_rst_n(rst_n), .i_addr(s_addr[g]), .i_wdata(s_wdata[g]), .i_wstrb(s_wstrb[g]),
+      .o_rdata(s_rdata[g]), .i_we(s_we[g]), .i_oe(s_oe[g]));
+  end endgenerate
+
+  // ---------------- reference memory + tables ----------------
+  logic [7:0] ref_mem [0:SRAM_BYTES-1];
+
+  // write bursts
+  logic [AW-1:0] aw_addr [0:MAXT-1]; logic [LW-1:0] aw_len [0:MAXT-1]; logic [2:0] aw_size [0:MAXT-1];
+  logic [1:0] aw_burst [0:MAXT-1];   logic [IW-1:0] aw_id [0:MAXT-1];  logic aw_err [0:MAXT-1];
+  int n_aw, n_wb;
+  int aw_end [0:MAXT-1];            // cumulative W beats through burst t
+  int rb_bidx [0:MAXB-1];           // burst index of each expected R beat
+  int rb_beat [0:MAXB-1];           // beat number inside its burst
+  // expected SRAM word address of every write / read beat (full address width, checks the address adder
+  // and its upper bits; the behavioural SRAM only looks at the low bits)
+  logic [AW-1:0] wq_addr [0:MAXB-1]; logic [AW-1:0] rq_addr [0:MAXB-1]; logic rq_chk [0:MAXB-1];
+  int n_wq, n_rq, p_wq, p_rq;
+  logic [DW-1:0] wb_data [0:MAXB-1]; logic [SW-1:0] wb_strb [0:MAXB-1]; logic wb_last [0:MAXB-1];
+  // read bursts
+  logic [AW-1:0] ar_addr [0:MAXT-1]; logic [LW-1:0] ar_len [0:MAXT-1]; logic [2:0] ar_size [0:MAXT-1];
+  logic [1:0] ar_burst [0:MAXT-1];   logic [IW-1:0] ar_id [0:MAXT-1];
+  int n_ar, n_rb;
+  logic [DW-1:0] rb_data [0:MAXB-1]; logic [IW-1:0] rb_id [0:MAXB-1]; logic rb_last [0:MAXB-1]; logic [1:0] rb_resp [0:MAXB-1];
+
+  // fault model (ECC runs): per word one faulty code word and its kind (0 none, 1 single bit, 2 double bit)
+  bit fault_en, addr_fault, sfault_en, hung;
+  int to_lim = 60000;
+  int fk [0:WORDS-1]; int fg [0:WORDS-1];
+  bit aw_ue [0:MAXT-1];
+  int exp_ce, exp_ue;
+  int wstrb_force;                    // -1: random strobes, else fixed strobe value
+  int n_rmw_exp;
+
+  // knobs
+  int gap_pct_aw, gap_pct_w, gap_pct_ar, rdy_pct_b, rdy_pct_r, max_gap;
+  int errors, checks;
+  int seed_v;
+
+  function automatic int clog2f(input int v); int r; begin r = 0; while ((1 << r) < v) r++; clog2f = r; end endfunction
+
+  function automatic logic burst_err(input logic [AW-1:0] a, input logic [2:0] sz);
+    burst_err = (sz > clog2f(SW)) || ((a & ((AW'(1) << sz) - 1)) != 0);
+  endfunction
+
+  // AXI beat address (non-error bursts)
+  function automatic logic [AW-1:0] beat_addr(input logic [AW-1:0] a, input logic [2:0] sz, input logic [LW-1:0] len,
+                                              input logic [1:0] bt, input int n);
+    logic [AW-1:0] sb, win, lo, off; logic [AW-1:0] r;
+    begin
+      sb = AW'(1) << sz;
+      if (bt == 2'b00) r = a;
+      else if (bt == 2'b01) r = a + sb * n;
+      else begin
+        win = sb * (len + 1); lo = a & ~(win - 1); off = (a - lo + sb * n) % win; r = lo + off;
+      end
+      beat_addr = r;
+    end
+  endfunction
+
+  function automatic int urand(input int lo, input int hi); // inclusive
+    urand = lo + ($urandom % (hi - lo + 1));
+  endfunction
+
+  function automatic bit is_partial(input logic [SW-1:0] st);
+    int c; bit p;
+    begin
+      p = 0;
+      if (MGW == 1) p = (st != 0) && (st != '1);
+      else for (int g = 0; g < MGW; g++) begin
+        c = 0; for (int b = 0; b < GBM; b++) c += st[g*GBM + b];
+        if (c != 0 && c != GBM) p = 1;
+      end
+      is_partial = p;
+    end
+  endfunction
+
+  // ---- table generation ----
+  task automatic add_write(input logic [AW-1:0] a, input logic [LW-1:0] len, input logic [2:0] sz, input logic [1:0] bt,
+                           input logic [IW-1:0] id, input bit full_strb);
+    int t; logic e; logic [AW-1:0] ba, wa; logic [DW-1:0] d; logic [SW-1:0] s;
+    int wi, cnt, kind; bit skip, part, touched;
+    begin
+      t = n_aw; e = burst_err(a, sz); aw_ue[t] = 0;
+      aw_addr[t] = a; aw_len[t] = len; aw_size[t] = sz; aw_burst[t] = bt; aw_id[t] = id; aw_err[t] = e;
+      for (int n = 0; n <= len; n++) begin
+        d = {$urandom, $urandom}; s = full_strb ? '1 : SW'($urandom);
+        if (s == 0 && !full_strb && ($urandom % 8 != 0)) s = 1;
+        if (wstrb_force >= 0) s = SW'(wstrb_force);
+        wb_data[n_wb] = d; wb_strb[n_wb] = s; wb_last[n_wb] = (n == len);
+        if (!e) begin
+          ba = beat_addr(a, sz, len, bt, n); wa = ba & ~(AW'(SW) - 1);
+          skip = 0; part = is_partial(s);
+          if (part) n_rmw_exp++;
+          if (fault_en) begin
+            wi = (wa / SW) % WORDS; kind = addr_fault ? 2 : fk[wi];
+            if (kind != 0) begin
+              cnt = 0; for (int b = 0; b < GBE; b++) cnt += s[(addr_fault ? 0 : fg[wi]) * GBE + b];
+              touched = (MGW == 1 || addr_fault) ? (s != 0) : (cnt != 0);
+              if (part && touched) begin
+                if (kind == 1) begin exp_ce++; fk[wi] = 0; end
+                else begin exp_ue++; skip = 1; aw_ue[t] = 1; end
+              end else if (!part && !addr_fault) begin
+                if (MGW == 1) begin if (s != 0) fk[wi] = 0; end
+                else if (cnt == GBE) fk[wi] = 0;
+              end
+            end
+          end
+          if (!skip) for (int b = 0; b < SW; b++) if (s[b]) ref_mem[(wa + b) % SRAM_BYTES] = d[b*8 +: 8];
+          if (!(MGW == 1 && s == 0)) begin wq_addr[n_wq] = wa; n_wq++; end
+        end
+        n_wb++;
+      end
+      aw_end[t] = n_wb;
+      n_aw++;
+    end
+  endtask
+
+  task automatic add_read(input logic [AW-1:0] a, input logic [LW-1:0] len, input logic [2:0] sz, input logic [1:0] bt,
+                          input logic [IW-1:0] id);
+    int t; logic e; logic [AW-1:0] ba, wa; logic [DW-1:0] d; int wi, kind;
+    begin
+      t = n_ar; e = burst_err(a, sz);
+      ar_addr[t] = a; ar_len[t] = len; ar_size[t] = sz; ar_burst[t] = bt; ar_id[t] = id;
+      for (int n = 0; n <= len; n++) begin
+        if (!e) begin
+          ba = beat_addr(a, sz, len, bt, n); wa = ba & ~(AW'(SW) - 1);
+          for (int b = 0; b < SW; b++) d[b*8 +: 8] = ref_mem[(wa + b) % SRAM_BYTES];
+        end else d = '0;
+        rq_addr[n_rq] = e ? '0 : wa; rq_chk[n_rq] = !e; n_rq++;
+        kind = 0;
+        if (fault_en && !e) begin
+          wi = (wa / SW) % WORDS; kind = addr_fault ? 2 : fk[wi];
+          if (kind == 1) exp_ce++; else if (kind == 2) exp_ue++;
+        end
+        rb_data[n_rb] = d; rb_id[n_rb] = id; rb_last[n_rb] = (n == len); rb_resp[n_rb] = (e || kind == 2) ? 2'b10 : 2'b00; rb_bidx[n_rb] = t; rb_beat[n_rb] = n;
+        n_rb++;
+      end
+      n_ar++;
+    end
+  endtask
+
+  task automatic clear_tables; begin n_aw = 0; n_wb = 0; n_ar = 0; n_rb = 0; n_wq = 0; n_rq = 0; p_wq = 0; p_rq = 0; end endtask
+
+  // random legal burst inside [lo, hi) bytes; occasionally misaligned/oversize when allow_err
+  task automatic rand_burst(input int lo, input int hi, input bit allow_err, output logic [AW-1:0] a, output logic [LW-1:0] len,
+                            output logic [2:0] sz, output logic [1:0] bt);
+    int bytes, maxlen, tries; int szb; logic [AW-1:0] sb;
+    begin
+      bt = ($urandom % 10 < 5) ? 2'b01 : (($urandom % 10 < 5) ? 2'b10 : 2'b00);
+      sz = urand(0, clog2f(SW));
+      if (allow_err && ($urandom % 12 == 0)) sz = urand(0, 3);   // may exceed bus width -> SLVERR
+      sb = AW'(1) << sz;
+      if (bt == 2'b10) len = ($urandom % 4 == 0) ? 1 : (($urandom % 3 == 0) ? 3 : (($urandom % 2 == 0) ? 7 : 15));
+      else if ($urandom % 6 == 0) len = urand(16, 255);
+      else len = urand(0, 15);
+      if (bt == 2'b00 && len > 15) len = 15;        // AXI4: FIXED max 16 beats
+      bytes = (len + 1) * sb;
+      // address: aligned to size normally, occasionally unaligned (-> SLVERR) when allowed
+      tries = 0;
+      do begin
+        a = lo + ($urandom % (hi - lo));
+        if (!(allow_err && ($urandom % 10 == 0))) a = a & ~(sb - 1);
+        if (bt == 2'b10 && !burst_err(a, sz)) begin end
+        tries++;
+      end while (tries < 50 && ((bt == 2'b10 ? ((a & ~((len+1)*sb - 1)) + (len+1)*sb > hi || (a & ~((len+1)*sb - 1)) < lo)
+                                             : (a + (bt == 2'b00 ? 0 : bytes) > hi)) ));
+      if (tries >= 50) begin len = 0; bt = 2'b01; a = lo & ~(sb - 1); end
+      // Upper address bits must be held for the whole burst. With NB > 1 the bank hash XORs the top
+      // clog2(NB) address bits, so aliases of one SRAM word would land in different banks: keep those 0.
+      if ($urandom % 2) a = a | ({$urandom} & 32'hFFFF_F000 & ~(32'hFFFF_FFFF << (AW - clog2f(NB))));
+    end
+  endtask
+
+  // ---------------- drivers ----------------
+  int aw_idx, w_idx, ar_idx, b_got, r_got, w_cur;
+  bit aw_en, w_en, ar_en;
+  int aw_gap, w_gap, ar_gap;
+  bit b_rdy_q, r_rdy_q;
+  longint cyc;
+  longint t_first, t_last;
+  bit t_first_set;
+  int exp_b_idx;
+
+  function automatic int next_gap(input int pct);
+    next_gap = (max_gap > 0 && ($urandom % 100 < pct)) ? urand(1, max_gap) : 0;
+  endfunction
+
+  task automatic load_aw(input int i);
+    begin awaddr <= aw_addr[i]; awlen <= aw_len[i]; awsize <= aw_size[i]; awburst <= aw_burst[i]; awid <= aw_id[i]; awvalid <= 1'b1;
+      if (!t_first_set) begin t_first = cyc; t_first_set = 1; end end
+  endtask
+  task automatic load_ar(input int i);
+    begin araddr <= ar_addr[i]; arlen <= ar_len[i]; arsize <= ar_size[i]; arburst <= ar_burst[i]; arid <= ar_id[i]; arvalid <= 1'b1;
+      if (!t_first_set) begin t_first = cyc; t_first_set = 1; end end
+  endtask
+  task automatic load_w(input int i);
+    begin wdata <= wb_data[i]; wstrb <= wb_strb[i]; wlast <= wb_last[i]; wvalid <= 1'b1;
+      if (!t_first_set) begin t_first = cyc; t_first_set = 1; end end
+  endtask
+
+  always @(posedge clk) begin
+    cyc <= cyc + 1;
+    if (!rst_n) begin
+      awvalid <= 0; wvalid <= 0; arvalid <= 0; aw_idx = 0; w_idx = 0; ar_idx = 0; aw_gap = 0; w_gap = 0; ar_gap = 0;
+    end else begin
+      // AW
+      if (awvalid && awready) begin
+        aw_idx = aw_idx + 1; aw_gap = next_gap(gap_pct_aw);
+        if (aw_idx < n_aw && aw_gap == 0 && aw_en) load_aw(aw_idx); else awvalid <= 0;
+      end else if (!awvalid) begin
+        if (aw_gap > 0) aw_gap = aw_gap - 1;
+        else if (aw_idx < n_aw && aw_en) load_aw(aw_idx);
+      end
+      // W
+      if (wvalid && wready) begin
+        w_idx = w_idx + 1; w_gap = next_gap(gap_pct_w);
+        if (w_idx < n_wb && w_gap == 0 && w_en) load_w(w_idx); else wvalid <= 0;
+      end else if (!wvalid) begin
+        if (w_gap > 0) w_gap = w_gap - 1;
+        else if (w_idx < n_wb && w_en) load_w(w_idx);
+      end
+      // AR
+      if (arvalid && arready) begin
+        ar_idx = ar_idx + 1; ar_gap = next_gap(gap_pct_ar);
+        if (ar_idx < n_ar && ar_gap == 0 && ar_en) load_ar(ar_idx); else arvalid <= 0;
+      end else if (!arvalid) begin
+        if (ar_gap > 0) ar_gap = ar_gap - 1;
+        else if (ar_idx < n_ar && ar_en) load_ar(ar_idx);
+      end
+    end
+  end
+
+  // ready generators (registered, so the DUT sees a stable value in the cycle)
+  always @(posedge clk) begin
+    if (!rst_n) begin bready <= 0; rready <= 0; end
+    else begin
+      bready <= (rdy_pct_b >= 100) ? 1'b1 : ($urandom % 100 < rdy_pct_b);
+      rready <= (rdy_pct_r >= 100) ? 1'b1 : ($urandom % 100 < rdy_pct_r);
+    end
+  end
+
+  // ---------------- B / R monitors + protocol checks ----------------
+  logic [IW-1:0] bid_q; logic [1:0] bresp_q; logic bvalid_q, bready_q;
+  logic [IW-1:0] rid_q; logic [DW-1:0] rdata_q; logic [1:0] rresp_q; logic rlast_q, rvalid_q, rready_q;
+  int bn;
+
+  always @(posedge clk) if (!rst_n) begin
+    bvalid_q <= 1'b0; rvalid_q <= 1'b0; bready_q <= 1'b0; rready_q <= 1'b0;
+  end else begin
+    // stability of valid payloads while stalled
+    if (bvalid_q && !bready_q) begin
+      checks++; if (!bvalid || bid !== bid_q || bresp !== bresp_q) begin errors++; $display("[%0t] ERR B payload/valid changed while stalled", $time); end
+    end
+    if (rvalid_q && !rready_q) begin
+      checks++; if (!rvalid || rid !== rid_q || rdata !== rdata_q || rresp !== rresp_q || rlast !== rlast_q) begin errors++; $display("[%0t] ERR R payload/valid changed while stalled", $time); end
+    end
+    bvalid_q <= bvalid; bready_q <= bready; bid_q <= bid; bresp_q <= bresp;
+    rvalid_q <= rvalid; rready_q <= rready; rid_q <= rid; rdata_q <= rdata; rresp_q <= rresp; rlast_q <= rlast;
+    // X checks on handshake controls
+    if (^{awready, wready, arready, bvalid, rvalid} === 1'bx) begin errors++; $display("[%0t] ERR X on handshake control", $time); end
+    if (^{bid, bresp, rid, rdata, rresp, rlast} === 1'bx) begin errors++; $display("[%0t] ERR X on B/R payload (valid b=%0d r=%0d)", $time, bvalid, rvalid); end
+    // B channel
+    if (bvalid && bready) begin
+      checks++;
+      if (b_got >= n_aw) begin errors++; $display("[%0t] ERR extra B", $time); end
+      else begin
+        if (w_idx < aw_end[b_got]) begin errors++; $display("[%0t] ERR B for burst %0d before its W data was accepted (w_idx=%0d need %0d)", $time, b_got, w_idx, aw_end[b_got]); end
+        if (aw_idx < b_got + 1) begin errors++; $display("[%0t] ERR B for burst %0d before AW accepted", $time, b_got); end
+        if (bid !== aw_id[b_got]) begin errors++; $display("[%0t] ERR bid %h exp %h (burst %0d)", $time, bid, aw_id[b_got], b_got); end
+        if (bresp !== ((aw_err[b_got] || aw_ue[b_got]) ? 2'b10 : 2'b00)) begin errors++; $display("[%0t] ERR bresp %b burst %0d err=%0d ue=%0d", $time, bresp, b_got, aw_err[b_got], aw_ue[b_got]); end
+      end
+      b_got++; t_last = cyc;
+    end
+    // R channel
+    if (rvalid && rready) begin
+      checks++;
+      if (r_got >= n_rb) begin errors++; $display("[%0t] ERR extra R", $time); end
+      else begin
+        if (ar_idx < rb_bidx[r_got] + 1) begin errors++; $display("[%0t] ERR R beat %0d before AR accepted", $time, r_got); end
+        if (rid !== rb_id[r_got]) begin errors++; $display("[%0t] ERR rid %h exp %h beat %0d", $time, rid, rb_id[r_got], r_got); end
+        if (rlast !== rb_last[r_got]) begin errors++; $display("[%0t] ERR rlast beat %0d", $time, r_got); end
+        if (rresp !== rb_resp[r_got]) begin errors++; $display("[%0t] ERR rresp %b exp %b beat %0d", $time, rresp, rb_resp[r_got], r_got); end
+        if (rb_resp[r_got] == 2'b00 && rdata !== rb_data[r_got]) begin errors++; $display("[%0t] ERR rdata %h exp %h beat %0d | burst %0d addr %h len %0d size %0d type %0d id %h beat-in-burst %0d", $time, rdata, rb_data[r_got], r_got, rb_bidx[r_got], ar_addr[rb_bidx[r_got]], ar_len[rb_bidx[r_got]], ar_size[rb_bidx[r_got]], ar_burst[rb_bidx[r_got]], ar_id[rb_bidx[r_got]], rb_beat[r_got]); end
+      end
+      r_got++; t_last = cyc;
+    end
+  end
+
+`ifdef DBGWORD
+  always @(posedge clk) for (int k = 0; k < NB; k++)
+    if ((s_we[k] || s_oe[k]) && ((s_addr[k] / 4) % (SRAM_BYTES/4)) == `DBGWORD)
+      $display("[%0t] SRAM b%0d we=%b oe=%b addr=%h wdata=%h wstrb=%b rst_n=%b", $time, k, s_we[k], s_oe[k], s_addr[k], s_wdata[k], s_wstrb[k], rst_n);
+  always @(negedge rst_n) $display("[%0t] --- reset asserted", $time);
+`endif
+  // SRAM address monitor: beat order is fixed per direction, so compare the n-th issued write / read
+  // with the n-th expected address (full width).
+  always @(posedge clk) if (rst_n && !fault_en) begin
+    for (int k = 0; k < NB; k++) begin
+      if (s_we[k]) begin
+        checks++;
+        if (p_wq >= n_wq) begin errors++; $display("[%0t] ERR extra SRAM write", $time); end
+        else begin
+          if ((s_addr[k] & ~(AW'(SW) - 1)) !== wq_addr[p_wq]) begin
+            errors++; $display("[%0t] ERR SRAM write addr %h expected %h (beat %0d)", $time, s_addr[k], wq_addr[p_wq], p_wq);
+          end
+          p_wq++;
+        end
+      end
+      if (s_oe[k] && !u_dut.w_rmw_start) begin   // the read of an RMW start is not an AXI read beat
+        checks++;
+        if (p_rq >= n_rq) begin errors++; $display("[%0t] ERR extra SRAM read", $time); end
+        else begin
+          if (rq_chk[p_rq] && (s_addr[k] & ~(AW'(SW) - 1)) !== rq_addr[p_rq]) begin
+            errors++; $display("[%0t] ERR SRAM read addr %h expected %h (beat %0d)", $time, s_addr[k], rq_addr[p_rq], p_rq);
+          end
+          p_rq++;
+        end
+      end
+    end
+  end
+  // transaction-level outstanding counters (AR accepted - RLAST delivered, AW accepted - B delivered)
+  int ar_out, aw_out, ar_out_max, aw_out_max;
+  always @(posedge clk) begin
+    if (!rst_n) begin ar_out = 0; aw_out = 0; end
+    else begin
+      ar_out = ar_out + ((arvalid && arready) ? 1 : 0) - ((rvalid && rready && rlast) ? 1 : 0);
+      aw_out = aw_out + ((awvalid && awready) ? 1 : 0) - ((bvalid && bready) ? 1 : 0);
+      if (ar_out > ar_out_max) ar_out_max = ar_out;
+      if (aw_out > aw_out_max) aw_out_max = aw_out;
+    end
+  end
+  // ECC alarms: no alarm may pulse in a run without injected faults; count them in a fault run
+  int ce_cnt, ue_cnt, rmw_cnt;
+  always @(posedge clk) if (rst_n) begin
+    if (safe_ce) ce_cnt++;
+    if (safe_ue) ue_cnt++;
+    if (u_dut.w_rmw_start) rmw_cnt++;
+    if (!fault_en && !sfault_en && (safe_ce || safe_ue)) begin errors++; $display("[%0t] ERR ECC alarm without fault (ce=%b ue=%b)", $time, safe_ce, safe_ue); end
+  end
+  // the safety flag must stay low in a run without injected faults (ECC uncorrectable events are not faults of
+  // the bridge: their source bit 0 is allowed in a fault run)
+  bit flt_seen;
+  always @(posedge clk) if (rst_n && !fault_en && !sfault_en && safe_flt && !flt_seen) begin
+    flt_seen = 1; errors++; $display("[%0t] ERR safety flag without fault (src=%b)", $time, safe_src);
+  end
+  // stop a badly broken run early (mutation testing)
+  always @(posedge clk) if (errors > 200 && !sfault_en) begin $display("TB FAIL aborted  errors=%0d", errors); $finish; end
+`ifdef CHECK_CRED
+  // Read-credit invariant of AXI_SRAM_3RD (beat accounting, white-box):
+  //   free credits + R-FIFO occupancy + beat in the SRAM read pipeline == R-FIFO entries
+  // so the R FIFO can never overflow and no entry is ever lost or double counted.
+  int RPW;
+  initial RPW = u_dut.LPARA_R_PTR_WD;
+  int occ_r;
+  always @(posedge clk) if (rst_n && !sfault_en) begin
+    occ_r = (u_dut.u_rfifo.wr_ptr - u_dut.u_rfifo.rd_ptr) & ((2 << RPW) - 1);
+    checks++;
+    if (int'(u_dut.u_sram_ctrl.reg_rbeat_cred) + occ_r + int'(u_dut.u_sram_ctrl.reg_rd_pending) !== (1 << RPW)) begin
+      errors++; $display("[%0t] ERR read credit invariant: cred=%0d occ=%0d pend=%0d depth=%0d", $time,
+                         u_dut.u_sram_ctrl.reg_rbeat_cred, occ_r, u_dut.u_sram_ctrl.reg_rd_pending, 1 << RPW);
+    end
+  end
+`endif
+  // ---------------- run control ----------------
+  task automatic do_reset;
+    begin
+      aw_en = 0; w_en = 0; ar_en = 0; t_first_set = 0;
+      rst_n = 0; repeat (4) @(posedge clk);
+      for (int i = 0; i < SRAM_BYTES; i++) ref_mem[i] = 8'h00;   // SRAM model clears on reset
+      for (int i = 0; i < WORDS; i++) begin fk[i] = 0; fg[i] = 0; end
+      g_sram[0].u_sram.addr_xor = 0; addr_fault = 0;
+      b_got = 0; r_got = 0; p_wq = 0; p_rq = 0;
+      @(negedge clk); rst_n = 1; @(posedge clk);
+      checks++;
+      if (bvalid !== 1'b0 || rvalid !== 1'b0 || (|s_we) !== 1'b0 || (|s_oe) !== 1'b0) begin errors++; $display("[%0t] ERR DUT not idle after reset (bvalid=%b rvalid=%b we=%b oe=%b)", $time, bvalid, rvalid, s_we, s_oe); end
+    end
+  endtask
+
+  // run current tables; returns when all responses are in (or timeout)
+  task automatic run_tables(input string name, input bit verbose);
+    longint t0; int to;
+    begin
+      b_got = 0; r_got = 0; aw_idx = 0; w_idx = 0; ar_idx = 0; t_first_set = 0; aw_gap = 0; w_gap = 0; ar_gap = 0;
+      @(posedge clk); t0 = cyc; ar_out_max = 0; aw_out_max = 0;
+      aw_en = 1; w_en = 1; ar_en = 1;
+      to = 0;
+      while ((b_got < n_aw || r_got < n_rb) && to < to_lim) begin @(posedge clk); to++; end
+      if (to >= to_lim && sfault_en) begin hung = 1; end
+      else if (to >= to_lim) begin errors++; $display("ERR TIMEOUT in %s (b %0d/%0d r %0d/%0d)", name, b_got, n_aw, r_got, n_rb); $display("TB FAIL aborted  timeout"); $finish; end
+      aw_en = 0; w_en = 0; ar_en = 0;
+      repeat (5) @(posedge clk);
+      if (verbose) $display("  %-34s : %6d cycles  (W beats %5d, R beats %5d)  W %0.3f  R %0.3f  tot %0.3f beats/cyc  max-outstanding AR %0d AW %0d",
+                    name, t_last - t_first + 1, n_wb, n_rb,
+                    real'(n_wb) / real'(t_last - t_first + 1), real'(n_rb) / real'(t_last - t_first + 1),
+                    real'(n_wb + n_rb) / real'(t_last - t_first + 1), ar_out_max, aw_out_max);
+    end
+  endtask
+
+  // latency probes
+  task automatic probe_latency;
+    longint t_aw, t_w, t_b, t_ar, t_r;
+    begin
+      // write: AW and W presented together, single beat
+      do_reset(); clear_tables(); max_gap = 0; rdy_pct_b = 100; rdy_pct_r = 100;
+      add_write(32'h40, 0, 2, 1, 4'h3, 1);
+      aw_idx = 0; w_idx = 0; b_got = 0; t_first_set = 0; @(posedge clk);
+      aw_en = 1; w_en = 1; t_aw = cyc;
+      while (b_got < 1) @(posedge clk);
+      aw_en = 0; w_en = 0; $display("  single write latency (AWVALID->BVALID)     : %0d cycles", t_last - t_aw);
+      repeat (5) @(posedge clk);
+      // read
+      clear_tables(); add_read(32'h40, 0, 2, 1, 4'h5);
+      ar_idx = 0; r_got = 0; t_first_set = 0; @(posedge clk);
+      ar_en = 1; t_ar = cyc;
+      while (r_got < 1) @(posedge clk);
+      ar_en = 0; $display("  single read  latency (ARVALID->RVALID)     : %0d cycles", t_last - t_ar);
+      repeat (5) @(posedge clk);
+    end
+  endtask
+
+  // ---------------- scenarios ----------------
+  task automatic perf_all;
+    logic [AW-1:0] a;
+    begin
+      max_gap = 0; gap_pct_aw = 0; gap_pct_w = 0; gap_pct_ar = 0; rdy_pct_b = 100; rdy_pct_r = 100;
+      $display("PERF  NB=%0d FIFO_DEPTH=%0d", NB, `FD);
+      probe_latency();
+      // S1 single-beat writes
+      do_reset(); clear_tables(); for (int i = 0; i < 256; i++) add_write((i*4) % SRAM_BYTES, 0, 2, 1, i[3:0], 1);
+      run_tables("W  256 x 1-beat INCR", 1);
+      // S2 16-beat writes
+      do_reset(); clear_tables(); for (int i = 0; i < 64; i++) add_write((i*64) % SRAM_BYTES, 15, 2, 1, i[3:0], 1);
+      run_tables("W  64 x 16-beat INCR", 1);
+      // S3 256-beat writes
+      do_reset(); clear_tables(); for (int i = 0; i < 4; i++) add_write(0, 255, 2, 1, i[3:0], 1);
+      run_tables("W  4 x 256-beat INCR", 1);
+      // S4 single-beat reads
+      do_reset(); clear_tables(); for (int i = 0; i < 256; i++) add_read((i*4) % SRAM_BYTES, 0, 2, 1, i[3:0]);
+      run_tables("R  256 x 1-beat INCR", 1);
+      // S5 16-beat reads
+      do_reset(); clear_tables(); for (int i = 0; i < 64; i++) add_read((i*64) % SRAM_BYTES, 15, 2, 1, i[3:0]);
+      run_tables("R  64 x 16-beat INCR", 1);
+      // S6 256-beat reads
+      do_reset(); clear_tables(); for (int i = 0; i < 4; i++) add_read(0, 255, 2, 1, i[3:0]);
+      run_tables("R  4 x 256-beat INCR", 1);
+      // S7 mixed R+W (disjoint halves, lock-step)
+      do_reset(); clear_tables();
+      for (int i = 0; i < 32; i++) add_write(2048 + i*64, 15, 2, 1, i[3:0], 1);
+      for (int i = 0; i < 32; i++) add_read(i*64, 15, 2, 1, i[3:0]);
+      run_tables("RW 32 x 16-beat each, disjoint", 1);
+      // S8 mixed single beat R+W
+      do_reset(); clear_tables();
+      for (int i = 0; i < 128; i++) add_write(2048 + i*4, 0, 2, 1, i[3:0], 1);
+      for (int i = 0; i < 128; i++) add_read(i*4, 0, 2, 1, i[3:0]);
+      run_tables("RW 128 x 1-beat each, disjoint", 1);
+      // S9 mixed with odd word offset between streams (bank-friendly)
+      do_reset(); clear_tables();
+      for (int i = 0; i < 31; i++) add_write(2048 + 4 + i*64, 15, 2, 1, i[3:0], 1);
+      for (int i = 0; i < 32; i++) add_read(i*64, 15, 2, 1, i[3:0]);
+      run_tables("RW 32 x 16-beat, +1 word offset", 1);
+      // S10 writes with W data arriving late / reads with slow rready (50%)
+      do_reset(); clear_tables(); rdy_pct_r = 50; rdy_pct_b = 50;
+      for (int i = 0; i < 64; i++) add_read((i*64) % SRAM_BYTES, 15, 2, 1, i[3:0]);
+      run_tables("R  64 x 16-beat, RREADY 50%", 1);
+      do_reset(); clear_tables(); rdy_pct_r = 10; rdy_pct_b = 100;
+      for (int i = 0; i < 64; i++) add_read((i*4) % SRAM_BYTES, 0, 2, 1, i[3:0]);
+      run_tables("R  64 x 1-beat, RREADY 10%", 1);
+      do_reset(); clear_tables(); rdy_pct_r = 10; rdy_pct_b = 100;
+      for (int i = 0; i < 32; i++) add_read((i*64) % SRAM_BYTES, 15, 2, 1, i[3:0]);
+      run_tables("R  32 x 16-beat, RREADY 10%", 1);
+      do_reset(); clear_tables(); rdy_pct_r = 10; rdy_pct_b = 100;
+      for (int i = 0; i < 4; i++) add_read(0, 255, 2, 1, i[3:0]);
+      run_tables("R  4 x 256-beat, RREADY 10%", 1);
+      do_reset(); clear_tables(); rdy_pct_r = 100; rdy_pct_b = 50;
+      for (int i = 0; i < 256; i++) add_write((i*4) % SRAM_BYTES, 0, 2, 1, i[3:0], 1);
+      run_tables("W  256 x 1-beat, BREADY 50%", 1);
+      rdy_pct_r = 100; rdy_pct_b = 100;
+      // partial writes (RMW when the macro has no strobe / the strobe is per code word)
+      wstrb_force = (SW >= 4) ? 4'b0011 : 1;
+      do_reset(); clear_tables(); for (int i = 0; i < 256; i++) add_write((i*4) % SRAM_BYTES, 0, 2, 1, i[3:0], 0);
+      run_tables("W  256 x 1-beat partial strobe", 1);
+      do_reset(); clear_tables(); for (int i = 0; i < 32; i++) add_write((i*64) % SRAM_BYTES, 15, 2, 1, i[3:0], 0);
+      run_tables("W  32 x 16-beat partial strobe", 1);
+      do_reset(); clear_tables(); rdy_pct_b = 100;
+      for (int i = 0; i < 32; i++) add_write(2048 + i*64, 15, 2, 1, i[3:0], 0);
+      for (int i = 0; i < 32; i++) add_read(i*64, 15, 2, 1, i[3:0]);
+      run_tables("RW 32 x 16-beat, writes partial", 1);
+      wstrb_force = -1;
+      $display("  RMW sequences started in the partial-strobe scenarios: %0d (expected beats %0d)", rmw_cnt, n_rmw_exp);
+    end
+  endtask
+
+  // single partial write latency
+  task automatic probe_rmw_latency;
+    longint t_aw;
+    begin
+      do_reset(); clear_tables(); max_gap = 0; rdy_pct_b = 100; rdy_pct_r = 100; wstrb_force = (SW >= 4) ? 4'b0011 : 1;
+      add_write(32'h40, 0, 2, 1, 4'h3, 0);
+      aw_idx = 0; w_idx = 0; b_got = 0; t_first_set = 0; @(posedge clk);
+      aw_en = 1; w_en = 1; t_aw = cyc;
+      while (b_got < 1) @(posedge clk);
+      aw_en = 0; w_en = 0; $display("  single partial write latency (AWVALID->BVALID): %0d cycles", t_last - t_aw);
+      repeat (5) @(posedge clk);
+      wstrb_force = -1;
+    end
+  endtask
+
+  // ECC fault injection: single / double bit flips, address faults, RMW scrub and RMW skip on an uncorrectable word
+  task automatic flip_bit(input int w, input int grp, input int nbits);
+    int b1, b2, span, p1, p2; logic [SDW-1:0] tmp;
+    begin
+      // flip inside code word grp: its data bits or its check bits
+      span = GRAN + CB;
+      b1 = urand(0, span - 1); b2 = urand(0, span - 1); while (b2 == b1) b2 = urand(0, span - 1);
+      p1 = (b1 < GRAN) ? (grp * GRAN + b1) : (DW + grp * CB + (b1 - GRAN));
+      p2 = (b2 < GRAN) ? (grp * GRAN + b2) : (DW + grp * CB + (b2 - GRAN));
+      tmp = g_sram[0].u_sram.mem[w];
+      tmp[p1] = ~tmp[p1];
+      if (nbits == 2) tmp[p2] = ~tmp[p2];
+      g_sram[0].u_sram.mem[w] = tmp;
+    end
+  endtask
+
+  task automatic fault_all(input int nrounds);
+    logic [AW-1:0] a; int w, r, kind, n_ce_seen, n_ue_seen; int ce0, ue0;
+    begin
+      $display("FAULT NB=%0d ECC=%0d GRAN=%0d BWE=%0d RMWF=%0d rounds=%0d", NB, ECC, GRAN, BWE, RMWF, nrounds);
+      if (!ECC || NB != 1) begin $display("  fault mode needs ECC=1 and NB=1: skipped"); end
+      else for (int rnd = 0; rnd < nrounds; rnd++) begin
+        max_gap = urand(0, 3); gap_pct_aw = urand(0, 40); gap_pct_w = urand(0, 40); gap_pct_ar = urand(0, 40);
+        rdy_pct_b = urand(30, 100); rdy_pct_r = urand(30, 100);
+        fault_en = 0; do_reset(); clear_tables();
+        // 1. fill the whole memory with random data (full word writes)
+        for (int i = 0; i < WORDS; i++) add_write(i * SW, 0, 2, 1, i[3:0], 1);
+        run_tables("fill", 0);
+        // 2. inject faults: 25% single, 12% double, in a random code word of the word
+        fault_en = 1; exp_ce = 0; exp_ue = 0; ce0 = ce_cnt; ue0 = ue_cnt;
+        for (int i = 0; i < WORDS; i++) begin
+          r = $urandom % 100; kind = (r < 25) ? 1 : (r < 37) ? 2 : 0;
+          fk[i] = kind; fg[i] = urand(0, NG - 1);
+          if (kind != 0) flip_bit(i, fg[i], kind);
+        end
+        // 3. read everything back
+        clear_tables();
+        for (int i = 0; i < WORDS; i++) add_read(i * SW, 0, 2, 1, i[3:0]);
+        run_tables("fault read 1-beat", 0);
+        repeat (4) @(posedge clk);
+        checks++;
+        if (ce_cnt - ce0 != exp_ce || ue_cnt - ue0 != exp_ue) begin
+          errors++; $display("ERR round %0d: ECC pulses ce=%0d (exp %0d) ue=%0d (exp %0d) after reads", rnd, ce_cnt - ce0, exp_ce, ue_cnt - ue0, exp_ue);
+        end
+        // 4. burst reads over the same words (errors repeat; single errors are not scrubbed by reads)
+        exp_ce = 0; exp_ue = 0; ce0 = ce_cnt; ue0 = ue_cnt; clear_tables();
+        for (int i = 0; i < 16; i++) add_read(i * 64, 15, 2, 1, i[3:0]);
+        run_tables("fault read burst", 0);
+        repeat (4) @(posedge clk);
+        checks++;
+        if (ce_cnt - ce0 != exp_ce || ue_cnt - ue0 != exp_ue) begin
+          errors++; $display("ERR round %0d: ECC pulses ce=%0d (exp %0d) ue=%0d (exp %0d) after burst reads", rnd, ce_cnt - ce0, exp_ce, ue_cnt - ue0, exp_ue);
+        end
+        // 4b. multi-beat partial-strobe write bursts over the faulty words: an uncorrectable word in any beat must
+        //     give SLVERR on the single B response of the burst (error accumulator across the beats)
+        exp_ce = 0; exp_ue = 0; ce0 = ce_cnt; ue0 = ue_cnt; clear_tables();
+        for (int i = 0; i < 48; i++) begin
+          int ln; ln = urand(1, 7);
+          add_write((($urandom % (WORDS - 8))) * SW, ln, 2, 1, i[3:0], 0);
+        end
+        run_tables("fault rmw bursts", 0);
+        repeat (4) @(posedge clk);
+        checks++;
+        if (ce_cnt - ce0 != exp_ce || ue_cnt - ue0 != exp_ue) begin
+          errors++; $display("ERR round %0d: ECC pulses ce=%0d (exp %0d) ue=%0d (exp %0d) after RMW bursts", rnd, ce_cnt - ce0, exp_ce, ue_cnt - ue0, exp_ue);
+        end
+        // 5. random single-beat writes with random strobes on the faulty words (RMW scrub / skip / overwrite)
+        exp_ce = 0; exp_ue = 0; ce0 = ce_cnt; ue0 = ue_cnt; clear_tables();
+        for (int i = 0; i < 300; i++) add_write((($urandom % WORDS)) * SW, 0, 2, 1, i[3:0], 0);
+        run_tables("fault rmw writes", 0);
+        repeat (4) @(posedge clk);
+        checks++;
+        if (ce_cnt - ce0 != exp_ce || ue_cnt - ue0 != exp_ue) begin
+          errors++; $display("ERR round %0d: ECC pulses ce=%0d (exp %0d) ue=%0d (exp %0d) after RMW writes", rnd, ce_cnt - ce0, exp_ce, ue_cnt - ue0, exp_ue);
+        end
+        // 6. read back again: scrubbed words are clean, skipped words still report the error
+        exp_ce = 0; exp_ue = 0; ce0 = ce_cnt; ue0 = ue_cnt; clear_tables();
+        for (int i = 0; i < WORDS; i++) add_read(i * SW, 0, 2, 1, i[3:0]);
+        run_tables("fault read after rmw", 0);
+        repeat (4) @(posedge clk);
+        checks++;
+        if (ce_cnt - ce0 != exp_ce || ue_cnt - ue0 != exp_ue) begin
+          errors++; $display("ERR round %0d: ECC pulses ce=%0d (exp %0d) ue=%0d (exp %0d) after final reads", rnd, ce_cnt - ce0, exp_ce, ue_cnt - ue0, exp_ue);
+        end
+        // 7. address fault: the macro returns the word of another address -> every read / RMW is flagged
+        fault_en = 0; do_reset(); clear_tables();
+        for (int i = 0; i < WORDS; i++) add_write(i * SW, 0, 2, 1, i[3:0], 1);
+        run_tables("fill", 0);
+        fault_en = 1; addr_fault = 1; g_sram[0].u_sram.addr_xor = AW'(SW) << urand(0, IDX - 1);
+        exp_ce = 0; exp_ue = 0; ce0 = ce_cnt; ue0 = ue_cnt; clear_tables();
+        for (int i = 0; i < 64; i++) add_read(($urandom % WORDS) * SW, 0, 2, 1, i[3:0]);
+        for (int i = 0; i < 16; i++) add_write(2048 + ($urandom % 256) * SW, 0, 2, 1, i[3:0], 0);   // after reads: disjoint half
+        run_tables("address fault", 0);
+        repeat (4) @(posedge clk);
+        checks++;
+        if (ce_cnt - ce0 != exp_ce || ue_cnt - ue0 != exp_ue) begin
+          errors++; $display("ERR round %0d: address fault ECC pulses ce=%0d (exp %0d) ue=%0d (exp %0d)", rnd, ce_cnt - ce0, exp_ce, ue_cnt - ue0, exp_ue);
+        end
+        addr_fault = 0; g_sram[0].u_sram.addr_xor = 0;
+      end
+      fault_en = 0;
+    end
+  endtask
+
+  // traffic in flight, abrupt reset, then check the DUT works again
+  task automatic interrupted_run;
+    logic [AW-1:0] a; logic [LW-1:0] len; logic [2:0] sz; logic [1:0] bt; int n;
+    begin
+      do_reset(); clear_tables();
+      n = urand(6, 16);
+      // disjoint regions: AXI gives no ordering between the R and W channels
+      for (int i = 0; i < n; i++) begin rand_burst(2048, SRAM_BYTES, 0, a, len, sz, bt); add_write(a, len, sz, bt, urand(0,15), 1); end
+      for (int i = 0; i < n; i++) begin rand_burst(0, 2048, 0, a, len, sz, bt); add_read(a, len, sz, bt, urand(0,15)); end
+      b_got = 0; r_got = 0; aw_idx = 0; w_idx = 0; ar_idx = 0; t_first_set = 0; aw_gap = 0; w_gap = 0; ar_gap = 0;
+      @(posedge clk); aw_en = 1; w_en = 1; ar_en = 1;
+      repeat (urand(5, 80)) @(posedge clk);
+      do_reset();                                  // reset with transactions in flight
+      clear_tables();
+      for (int i = 0; i < 6; i++) begin rand_burst(0, SRAM_BYTES, 0, a, len, sz, bt); add_write(a, len, sz, bt, urand(0,15), 1); end
+      run_tables("post-reset writes", 0);
+      clear_tables();
+      for (int i = 0; i < 6; i++) begin rand_burst(0, SRAM_BYTES, 0, a, len, sz, bt); add_read(a, len, sz, bt, urand(0,15)); end
+      run_tables("post-reset reads", 0);
+    end
+  endtask
+
+
+  // ---------------------------------------------------------------------------------------------
+  // Safety fault-injection campaign: one single-bit upset in a flop / FIFO storage bit of the bridge,
+  // random site and time. dangerous = the scoreboard saw a wrong response/data/address or the run hung;
+  // detected = o_safe_flt (or any source bit) was set. Reported per site.
+  // ---------------------------------------------------------------------------------------------
+  localparam int NSITE = 36;
+  string site_name [0:NSITE-1];
+  int s_n [0:NSITE-1]; int s_dang [0:NSITE-1]; int s_det_dang [0:NSITE-1]; int s_det_ben [0:NSITE-1]; int s_ben_und [0:NSITE-1];
+  logic [127:0] ftmp; int fbit;
+
+  `define FLIPBIT(sig) begin ftmp = 128'(sig); fbit = $urandom % $bits(sig); ftmp[fbit] = ~ftmp[fbit]; sig = ftmp[$bits(sig)-1:0]; end
+
+  int inj_cnt = 0; int inj_site = 0; bit injected, det_any;
+  always @(posedge clk) if (injected && (safe_flt || (|safe_src) || safe_ue)) det_any <= 1;
+  always @(posedge clk) if (inj_cnt > 0) begin inj_cnt <= inj_cnt - 1; if (inj_cnt == 1) begin @(negedge clk); inject(inj_site); end end
+
+  task automatic inject(input int site);
+    int e;
+    begin
+      injected = 1;
+      case (site)
+        0:  begin e = $urandom % `FD; `FLIPBIT(u_dut.u_wfifo.mem[e]) end
+        1:  begin e = $urandom % `FD; `FLIPBIT(u_dut.u_rfifo.mem[e]) end
+        2:  begin e = $urandom % `FD; `FLIPBIT(u_dut.u_bfifo.mem[e]) end
+        3:  begin e = $urandom % 4;   `FLIPBIT(u_dut.g_ar_queue.u_arq.mem[e]) end
+        4:  `FLIPBIT(u_dut.u_wfifo.wr_ptr)
+        5:  `FLIPBIT(u_dut.u_wfifo.rd_ptr)
+        6:  `FLIPBIT(u_dut.u_rfifo.wr_ptr)
+        7:  `FLIPBIT(u_dut.u_rfifo.rd_ptr)
+        8:  `FLIPBIT(u_dut.u_bfifo.wr_ptr)
+        9:  `FLIPBIT(u_dut.g_ar_queue.u_arq.rd_ptr)
+        10: `FLIPBIT(u_dut.u_wfifo.reg_empty)
+        11: `FLIPBIT(u_dut.u_bfifo.reg_full)
+        12: `FLIPBIT(u_dut.u_axbeat_wr.reg_addr)
+        13: `FLIPBIT(u_dut.u_axbeat_wr.reg_cnt)
+        14: `FLIPBIT(u_dut.u_axbeat_wr.reg_fm)
+        15: `FLIPBIT(u_dut.u_axbeat_wr.reg_id)
+        16: `FLIPBIT(u_dut.u_axbeat_wr.reg_last)
+        17: `FLIPBIT(u_dut.u_axbeat_wr.reg_hvalid)
+        18: `FLIPBIT(u_dut.u_axbeat_rd.reg_addr)
+        19: `FLIPBIT(u_dut.u_axbeat_rd.reg_cnt)
+        20: `FLIPBIT(u_dut.u_axbeat_rd.reg_fm)
+        21: `FLIPBIT(u_dut.u_axbeat_rd.reg_id)
+        22: `FLIPBIT(u_dut.u_axbeat_rd.reg_last)
+        23: `FLIPBIT(u_dut.u_axbeat_rd.reg_hvalid)
+        24: `FLIPBIT(u_dut.u_arbiter.arb_toggle)
+        25: `FLIPBIT(u_dut.u_rmw_ctl.o_ph_rd)
+        26: `FLIPBIT(u_dut.u_rmw_ctl.o_ph_wr)
+        27: `FLIPBIT(u_dut.u_sram_ctrl.reg_rbeat_cred)
+        28: `FLIPBIT(u_dut.u_sram_ctrl.reg_rd_pending)
+        29: `FLIPBIT(u_dut.u_sram_ctrl.reg_m)
+        30: `FLIPBIT(u_dut.reg_ue_acc)
+        31: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_achk)
+        32: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_id)
+        33: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_last)
+        34: `FLIPBIT(u_dut.u_rfifo.reg_empty)
+        35: `FLIPBIT(u_dut.u_wfifo.reg_full)
+        default: ;
+      endcase
+    end
+  endtask
+
+  task automatic init_site_names;
+    begin
+      site_name[0]="wfifo.mem"; site_name[1]="rfifo.mem"; site_name[2]="bfifo.mem"; site_name[3]="arq.mem";
+      site_name[4]="wfifo.wr_ptr"; site_name[5]="wfifo.rd_ptr"; site_name[6]="rfifo.wr_ptr"; site_name[7]="rfifo.rd_ptr";
+      site_name[8]="bfifo.wr_ptr"; site_name[9]="arq.rd_ptr"; site_name[10]="wfifo.empty"; site_name[11]="bfifo.full";
+      site_name[12]="axw.addr"; site_name[13]="axw.cnt"; site_name[14]="axw.fm"; site_name[15]="axw.id"; site_name[16]="axw.last"; site_name[17]="axw.hvalid";
+      site_name[18]="axr.addr"; site_name[19]="axr.cnt"; site_name[20]="axr.fm"; site_name[21]="axr.id"; site_name[22]="axr.last"; site_name[23]="axr.hvalid";
+      site_name[24]="arb.toggle"; site_name[25]="rmw.ph_rd"; site_name[26]="rmw.ph_wr"; site_name[27]="credit"; site_name[28]="rd_pending";
+      site_name[29]="rmw.reg_m"; site_name[30]="ue_acc"; site_name[31]="ret_achk"; site_name[32]="ret_id"; site_name[33]="ret_last";
+      site_name[34]="rfifo.empty"; site_name[35]="wfifo.full";
+      for (int i = 0; i < NSITE; i++) begin s_n[i] = 0; s_dang[i] = 0; s_det_dang[i] = 0; s_det_ben[i] = 0; s_ben_und[i] = 0; end
+    end
+  endtask
+
+  task automatic sfault_all(input int ncases);
+    logic [AW-1:0] a; logic [LW-1:0] len; logic [2:0] sz; logic [1:0] bt; int n; int site, dly, e0;
+    int tot, dang, ddet, silent;
+    begin
+      $display("SFAULT NB=%0d ECC=%0d GRAN=%0d BWE=%0d RMWF=%0d ASIL=%0d cases=%0d", NB, ECC, GRAN, BWE, RMWF, `ASIL, ncases);
+      init_site_names(); sfault_en = 1; to_lim = 3000; tot = 0; dang = 0; ddet = 0; silent = 0;
+      for (int c = 0; c < ncases; c++) begin
+        site = c % NSITE;
+        if (site == 3 && !(u_dut.PARA_AR_QUEUE_DEPTH > 0)) continue;
+        max_gap = urand(0, 2); gap_pct_aw = urand(0, 30); gap_pct_w = urand(0, 30); gap_pct_ar = urand(0, 30);
+        rdy_pct_b = urand(60, 100); rdy_pct_r = urand(60, 100);
+        hung = 0; injected = 0; det_any = 0; do_reset(); clear_tables(); e0 = errors;
+        // preload: writes everywhere
+        n = urand(6, 12);
+        for (int i = 0; i < n; i++) begin rand_burst(0, SRAM_BYTES, 0, a, len, sz, bt); if (len > 15) len = 15; add_write(a, len, sz, bt, urand(0,15), ($urandom % 3 != 0)); end
+        run_tables("pre", 0);
+        if (hung) begin errors = e0; hung = 0; do_reset(); end
+        // run under test: writes (upper half) with reads (lower half), partial strobes included
+        clear_tables(); hung = 0; e0 = errors;
+        n = urand(8, 14);
+        for (int i = 0; i < n; i++) begin rand_burst(2048, SRAM_BYTES, 0, a, len, sz, bt); if (len > 15) len = 15; add_write(a, len, sz, bt, urand(0,15), ($urandom % 3 != 0)); end
+        n = urand(8, 14);
+        for (int i = 0; i < n; i++) begin rand_burst(0, 2048, 0, a, len, sz, bt); if (len > 15) len = 15; add_read(a, len, sz, bt, urand(0,15)); end
+        dly = urand(3, 90);
+        inj_site = site; inj_cnt = dly;
+        run_tables("sfault", 0);
+        repeat (6) @(posedge clk);
+        tot++; s_n[site]++;
+        begin
+          bit dangerous, detected;
+          dangerous = (errors > e0) || hung;
+          detected  = det_any;
+          if (dangerous) begin dang++; s_dang[site]++; if (detected) begin ddet++; s_det_dang[site]++; end else begin silent++; end end
+          else if (detected) s_det_ben[site]++; else s_ben_und[site]++;
+        end
+        errors = e0;      // the injected errors are the result of this experiment, not testbench failures
+        inj_cnt = 0;
+      end
+      $display("  %-14s %5s %6s %8s %8s %8s", "site", "inj", "danger", "det.dang", "det.ben", "masked");
+      for (int i = 0; i < NSITE; i++) if (s_n[i] != 0)
+        $display("  %-14s %5d %6d %8d %8d %8d", site_name[i], s_n[i], s_dang[i], s_det_dang[i], s_det_ben[i], s_ben_und[i]);
+      $display("  TOTAL injections=%0d dangerous=%0d detected_dangerous=%0d silent=%0d  detection coverage of dangerous = %0.1f %%", tot, dang, ddet, silent, dang ? 100.0*ddet/dang : 100.0);
+      sfault_en = 0; to_lim = 60000;
+    end
+  endtask
+
+  task automatic rand_all(input int nrounds);
+    logic [AW-1:0] a; logic [LW-1:0] len; logic [2:0] sz; logic [1:0] bt; int n;
+    begin
+      $display("RAND  NB=%0d FIFO_DEPTH=%0d rounds=%0d", NB, `FD, nrounds);
+      for (int rnd = 0; rnd < nrounds; rnd++) begin
+        // random knobs per round
+        max_gap = ($urandom % 3 == 0) ? 0 : urand(1, 6);
+        gap_pct_aw = urand(0, 70); gap_pct_w = urand(0, 70); gap_pct_ar = urand(0, 70);
+        rdy_pct_b = ($urandom % 3 == 0) ? 100 : urand(10, 90); rdy_pct_r = ($urandom % 3 == 0) ? 100 : urand(10, 90);
+        if (rnd % 3 == 0) interrupted_run();
+        do_reset(); clear_tables();
+        // phase 1: writes anywhere
+        n = urand(10, 40);
+        for (int i = 0; i < n; i++) begin rand_burst(0, SRAM_BYTES, 1, a, len, sz, bt); add_write(a, len, sz, bt, urand(0,15), ($urandom % 3 != 0)); end
+        run_tables("phase1 writes", 0);
+        // phase 2: writes (upper half) concurrent with reads (lower half)
+        clear_tables(); b_got = 0; r_got = 0;
+        n = urand(10, 30);
+        for (int i = 0; i < n; i++) begin rand_burst(2048, SRAM_BYTES, 1, a, len, sz, bt); add_write(a, len, sz, bt, urand(0,15), ($urandom % 3 != 0)); end
+        n = urand(10, 30);
+        for (int i = 0; i < n; i++) begin rand_burst(0, 2048, 1, a, len, sz, bt); add_read(a, len, sz, bt, urand(0,15)); end
+        run_tables("phase2 rw", 0);
+        // phase 3: read back everything
+        clear_tables();
+        n = urand(10, 40);
+        for (int i = 0; i < n; i++) begin rand_burst(0, SRAM_BYTES, 1, a, len, sz, bt); add_read(a, len, sz, bt, urand(0,15)); end
+        for (int i = 0; i < 16; i++) add_read(i * 256, 63, 2, 1, i[3:0]);        // sweep (256 B each)
+        run_tables("phase3 readback", 0);
+      end
+    end
+  endtask
+
+  string mode; int rounds;
+  initial begin
+    errors = 0; checks = 0; cyc = 0; aw_en = 0; w_en = 0; ar_en = 0; n_aw = 0; n_wb = 0; n_ar = 0; n_rb = 0;
+    awvalid = 0; wvalid = 0; arvalid = 0; awaddr = 0; araddr = 0; wdata = 0; wstrb = 0; wlast = 0; awlen = 0; arlen = 0;
+    awsize = 0; arsize = 0; awburst = 0; arburst = 0; awid = 0; arid = 0; bready = 0; rready = 0;
+    max_gap = 0; gap_pct_aw = 0; gap_pct_w = 0; gap_pct_ar = 0; rdy_pct_b = 100; rdy_pct_r = 100;
+    fault_en = 0; addr_fault = 0; sfault_en = 0; flt_seen = 0; wstrb_force = -1; exp_ce = 0; exp_ue = 0; ce_cnt = 0; ue_cnt = 0; rmw_cnt = 0; n_rmw_exp = 0;
+    if (!$value$plusargs("MODE=%s", mode)) mode = "rand";
+    if (!$value$plusargs("ROUNDS=%d", rounds)) rounds = 30;
+    if ($value$plusargs("SEED=%d", seed_v)) begin int dummy; dummy = $urandom(seed_v); end
+    repeat (3) @(posedge clk);
+    if (mode == "perf") begin perf_all(); probe_rmw_latency(); end
+    else if (mode == "fault") fault_all(rounds);
+    else if (mode == "sfault") sfault_all(rounds);
+    else rand_all(rounds);
+    if (mode == "sfault") errors = 0;     // injection campaign is a measurement, not a pass/fail run
+    $display("TB %s  mode=%s NB=%0d FD=%0d BWE=%0d RMWF=%0d ECC=%0d GRAN=%0d  checks=%0d errors=%0d rmw=%0d ce=%0d ue=%0d", (errors == 0) ? "PASS" : "FAIL", mode, NB, `FD, BWE, RMWF, ECC, GRAN, checks, errors, rmw_cnt, ce_cnt, ue_cnt);
+    $finish;
+  end
+
+  initial begin #200000000; $display("TB FAIL global timeout"); $finish; end
+endmodule

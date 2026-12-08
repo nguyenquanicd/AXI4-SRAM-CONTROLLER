@@ -2,13 +2,18 @@
 
 Scope: every defect found and corrected while building `AXI_SRAM_4TH` from `AXI_SRAM_3RD`
 (RMW, ECC, ASIL-B/D mechanisms), including defects of the testbench and of the measurement
-flow. IDs F1–F18 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
+flow. IDs F1–F27 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
 not changed (its own findings are in `../../AXI_SRAM_3RD/REVIEW.md`).
 
-All evidence comes from `verification/results/` (final run, after the last RTL edit):
-regression `regress.txt` (22/22 PASS), mutants `mutants.txt` (14/14 killed), fault injection
-`sfault_final_asil*.log`, ECC unit test `tb_ecc.log` (188 600 checks, 0 errors), performance
-`perf_*.log`. Depth figures are a yosys/abc proxy, not STA (DESIGN.md section 7).
+> **Correction (2026-12-07).** The first issue of this report (merged in PR #1) stated 155/155 and
+> 148/148 detection at safety levels 1 and 2. **That was false.** The testbench injected at the
+> sampling edge, never compared the stored data and could carry a detection over from one case to the
+> next; the RTL had unprotected registers and a level-2 false alarm. Section 6 lists these defects.
+
+Evidence: `verification/results/regress.txt` (39/39 PASS), `mutants.txt` (21/21 killed, 4 controls
+pass), `results/spec/` (specification-derived campaign: 22 of 24 obligations pass), `results/cov/` (coverage and fault campaigns), `tb_ecc.log`, `perf_*.log`. The
+`sfault_final_*.log` files are the original, invalid evidence, kept as history. Depth figures are a
+yosys/abc proxy, not STA (DESIGN.md section 7).
 
 ## 1. Functional defects of the RMW / ECC logic
 
@@ -23,15 +28,13 @@ regression `regress.txt` (22/22 PASS), mutants `mutants.txt` (14/14 killed), fau
 
 | ID | Symptom | Root cause | Fix | Result |
 |---|---|---|---|---|
-| F6 | UE accumulator (decides BRESP): 4/4 injections dangerous and silent at all levels | Unprotected flop | Complement copy with registered mismatch, source bit 3 (`m_vlsi_axi4_sram.sv`, `g_ue_chk`) | silent 0 at level ≥ 1; mutant `m04` |
-| F7 | Level 1: pointer/flag upsets silent (detection 77 % of dangerous) | FIFO control had no check at level 1 | `PARA_CTL`: pointer parity + flag-versus-pointer check (`m_vlsi_fifo.sv`); AW/AR head parity per 4 low address bits (`m_vlsi_axbeat.sv`) | 99.4 % |
-| F13 | Level 1: one of 155 dangerous injections silent (`hvalid` of the read beat generator) | `hvalid` unprotected | Complement `hvalid` copy with registered mismatch (`m_vlsi_axbeat.sv`, both generators) | 155/155; mutant `m13` |
+| F6 | UE accumulator (decides BRESP): 4/4 injections dangerous and silent at all levels | Unprotected flop | Complement copy with registered mismatch, source bit 3 (`m_vlsi_axi4_sram.sv`, `g_ue_chk`) | mutant `m04` (current campaign: section 6) |
+| F7 | Level 1: pointer/flag upsets silent (detection 77 % of dangerous) | FIFO control had no check at level 1 | `PARA_CTL`: pointer parity + flag-versus-pointer check (`m_vlsi_fifo.sv`); AW/AR head parity per 4 low address bits (`m_vlsi_axbeat.sv`) | figure of the invalid campaign; see section 6 |
+| F13 | Level 1: one of 155 dangerous injections silent (`hvalid` of the read beat generator) | `hvalid` unprotected | Complement `hvalid` copy with registered mismatch (`m_vlsi_axbeat.sv`, both generators) | mutant `m13` |
 | F15 | Risk: the complement copies can be removed by synthesis | A copy written `~x` is folded into the flop or merged with the main flop | Every complement (`ue_acc`, `hvalid`, `err`, R-FIFO late bit) is an explicit `VLSIT_CELL_INV` (`keep_hierarchy`, `dont_touch`); the back-end must keep it | requirement of the project owner; kept-hierarchy `ltp` includes the cell |
 
-Final campaign: 288 injections per level over 36 RTL state sites (8 per site). Dangerous
-injections detected: level 0 3/155 (1.9 %), level 1 155/155, level 2 155/155 and 148/148
-(`GRAN=8`). Single-point, single-bit upsets only: no SPFM/LFM/PMHF value, no detection-latency
-(FTTI) analysis.
+The detection figures first quoted for F6, F7 and F13 came from the invalid testbench. Current
+campaign results are in section 6.
 
 ## 3. Timing defects (18-level budget)
 
@@ -43,9 +46,9 @@ injections detected: level 0 3/155 (1.9 %), level 1 155/155, level 2 155/155 and
 | F16 | ASIL-B/D rose to 19 levels with the INV cell in front of the copy flop | R-entry parity per 16 bits at level 1; syndrome and check-bit trees as balanced reduction XORs (`m_vlsi_ecc_dec/enc/achk.sv`, `f_ecc_rowmask`, `f_ecc_colmask`) |
 | F18 | 64-bit data at ASIL-B/D: decode + UE OR + INV copy measured 18–20 levels in the kept-hierarchy proxy, not confirmable | **Scope restriction, not a structural fix**: `PARA_SAFETY_LEVEL > 0` requires `PARA_DATA_WD ≤ 32` (`g_bad_safe_wd`, error at time 0). 64-bit data stays available at level 0. |
 
-Final depth: flat flow 14–18 for all 13 measured configurations; kept-hierarchy flow (shadow
-copies and INV cells kept) 16–17 for the ASIL configurations. The proxy is noisy (±2–3 levels:
-a change that only added width casts moved some entries by 1–2), so these are not STA results.
+Current depth (DESIGN.md section 7): 14–18 levels in all measured configurations except the 2-bank
+safety ones, which measure 19 in the flat flow and 17 in the kept-hierarchy flow (**open**). The
+proxy is noisy (±2 levels), so these are not STA results.
 
 ## 4. Testbench, tooling and measurement defects
 
@@ -68,7 +71,28 @@ a change that only added width casts moved some entries by 1–2), so these are 
 | Sticky flag `o_safe_flt` has no clear input | Design choice (reset only); an input would change the port list relative to 3RD |
 | 64-bit data at ASIL-B/D | Rejected by guard (F18). Reopening needs a structural change (for example the UE flag per code word, ORed after the R FIFO) and a 64-bit system testbench; the current testbench is 32-bit only |
 | Watchdog and credit checks have no periodic self-test | No latent-fault coverage |
+| 2-bank safety configurations at 19 levels (flat proxy) | Open: needs STA; not tuned to the proxy |
+| `o_safe_src[7]` unknown after power-up in 4-state simulation (level 2) | Simulation only (both copies get the same signals); not changed |
 | `AXI_SRAM_3RD/verification/run_regress.sh` | Re-run unchanged on 2026-12-05: 18 `rand` runs and the `perf` run PASS (`verification/results/3rd_regress.txt`); no change needed |
+
+## 6. Defects found after PR #1 was merged (2026-12-07)
+
+| ID | Symptom | Root cause | Fix | Verified by |
+|---|---|---|---|---|
+| F19 | Wrong RID / RLAST / RRESP or wrong SRAM data with **no alarm** at levels 1 and 2 | `reg_ret_id`, `reg_ret_last`, `reg_ret_err`, `reg_m`, `reg_rmw_bad` had no check | Tag and bank parity, complement copies (`m_vlsi_sram_ctrl.sv`), source bit 3 | campaigns; mutants `m15`–`m18` |
+| F20 | Silent upsets of `ph_rd` / `ph_wr` at level 1 | Only an "both set" check | Complement copies (`m_vlsi_rmw_ctl.sv`) | campaigns; mutant `m19` |
+| F21 | Fault results depended on the simulator | Injection at the rising edge raced with the DUT | Inject at the falling edge in a cycle in which the register is in use | check on the old RTL |
+| F22 | Corrupted stored data counted as harmless | SRAM write data never compared | Memory compare after each run | same |
+| F23 | Undetected cases counted as detected | Detection flag set and cleared on the same edge | One process owns the flag; alarm before injection fails the run | mutants `m16`, `m17` (survived before) |
+| F24 | Watchdog and ECC copy compare never raised | No stimulus can reach them | Directed tests with `force` (`safety` mode) | `safety_*` runs |
+| F25 | Verilator rejected the SRAM model with ECC off | Zero-width part-select | Width kept ≥ 1 | build |
+| F26 | **False safety fault after reset** at level 2 (random power-up) | Lockstep compared the resetless payload of an invalid head | Compare payload and bank selects only while the head is valid (`m_vlsi_axi4_sram.sv`) | `pu_*` runs; mutant `m20` |
+| F27 | `o_safe_src[1]`, `o_safe_src[6]` and `o_safe_flt` unknown (X) with `PARA_AR_QUEUE_DEPTH=0` at levels 1 and 2 (present in `main`) | The error nets of the AR queue checker (`w_perr_f[3]`, `w_lerr_f[3]`) had no driver when the queue is not built | Tie both to 0 in `g_ar_direct` (`m_vlsi_axi4_sram.sv`) | `arq0_*`, `sfi_arq0` runs; `s2_arq0` of the specification campaign; mutant `m21` |
+
+Campaign on the corrected RTL: level 1 3367 of 3367 and level 2 3347 of 3347 dangerous upsets
+detected (47 sites, three configurations each); level 0 18 of 1138. The same testbench on the PR #1
+RTL reports 160 (level 1) and 147 (level 2) silent upsets. Single-point, single-bit upsets only; no
+SPFM/LFM/PMHF value, no detection-latency (FTTI) analysis. Not reviewed by an engineer.
 
 The ASIL labels describe mechanisms and a measured injection result of this RTL. They are not
 an ISO 26262 certification.

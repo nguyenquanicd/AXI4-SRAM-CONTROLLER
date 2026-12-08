@@ -11,4 +11,5 @@ Four versions of an AXI4 to SRAM bridge IP. Each folder is self-contained.
 
 Status of the 3rd and 4th versions: simulated with Icarus Verilog and measured with yosys
 (estimates, not signoff). The 4th version's ASIL labels describe mechanisms and a measured
-fault-injection result, not an ISO 26262 certification.
+fault-injection result, not an ISO 26262 certification. Its first published fault-injection figures
+were false and were replaced on 2026-12-07 (see `AXI_SRAM_4TH/sim/INTEGRITY_HOLD.md`).

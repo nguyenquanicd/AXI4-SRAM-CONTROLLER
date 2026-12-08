@@ -1,0 +1,52 @@
+SFAULT NB=2 ECC=1 GRAN=32 BWE=0 RMWF=0 ASIL=2 cases=1504
+  site             inj danger det.dang  det.ben   masked
+  wfifo.mem      32    5      5        17       10      
+  rfifo.mem      32    4      4        0        28      
+  bfifo.mem      32    1      1        0        31      
+  arq.mem        32    29     29       1        2       
+  wfifo.wr_ptr   32    32     32       0        0       
+  wfifo.rd_ptr   32    32     32       0        0       
+  rfifo.wr_ptr   32    31     31       1        0       
+  rfifo.rd_ptr   32    32     32       0        0       
+  bfifo.wr_ptr   32    32     32       0        0       
+  arq.rd_ptr     32    32     32       0        0       
+  wfifo.empty    32    10     10       22       0       
+  bfifo.full     32    27     27       5        0       
+  axw.addr       32    30     30       2        0       
+  axw.cnt        32    29     29       3        0       
+  axw.fm         32    20     20       12       0       
+  axw.id         32    32     32       0        0       
+  axw.last       32    32     32       0        0       
+  axw.hvalid     32    32     32       0        0       
+  axr.addr       32    28     28       4        0       
+  axr.cnt        32    26     26       5        1       
+  axr.fm         32    17     17       15       0       
+  axr.id         32    32     32       0        0       
+  axr.last       32    32     32       0        0       
+  axr.hvalid     32    32     32       0        0       
+  arb.toggle     32    0      0        32       0       
+  rmw.ph_rd      32    10     10       22       0       
+  rmw.ph_wr      32    14     14       18       0       
+  credit         32    6      6        26       0       
+  rd_pending     32    32     32       0        0       
+  rmw.reg_m      31    20     20       11       0       
+  ue_acc         32    32     32       0        0       
+  ret_achk       32    0      0        0        32      
+  ret_id         32    32     32       0        0       
+  ret_last       32    32     32       0        0       
+  rfifo.empty    32    10     10       22       0       
+  wfifo.full     32    9      9        23       0       
+  bfifo.rd_ptr   32    32     32       0        0       
+  bfifo.empty    32    28     28       4        0       
+  arq.wr_ptr     32    32     32       0        0       
+  arq.empty      32    31     31       1        0       
+  arq.full       32    24     24       8        0       
+  rfifo.full     32    19     19       13       0       
+  axw.err        32    32     32       0        0       
+  axr.err        32    32     32       0        0       
+  ret_err        32    32     32       0        0       
+  ret_bank       32    31     31       1        0       
+  rmw_bad        30    30     30       0        0       
+  TOTAL injections=1501 dangerous=1129 detected_dangerous=1129 silent=0  detection coverage of dangerous = 100.0 %
+  cases with an alarm before the injection: 0
+TB PASS  mode=sfault NB=2 FD=8 BWE=0 RMWF=0 ECC=1 GRAN=32  checks=3342078 errors=0 rmw=83929 ce=52 ue=25

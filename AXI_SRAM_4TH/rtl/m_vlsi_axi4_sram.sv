@@ -189,6 +189,7 @@ module m_vlsi_axi4_sram #(
   logic       w_perr_rmw;
   logic       w_lock_err;
   logic       w_dup_err;
+  logic       w_perr_ret;
   logic       w_ecc_ue_pulse;
 
   // Head beats
@@ -286,6 +287,9 @@ module m_vlsi_axi4_sram #(
       assign w_ar_len   = i_arlen;
       assign w_ar_size  = i_arsize;
       assign w_ar_burst = i_arburst;
+      // no queue, so no queue checker: the safety monitor must not see floating bits
+      assign w_perr_f[3] = 1'b0;
+      assign w_lerr_f[3] = 1'b0;
     end else begin : g_ar_queue
       logic                          aq_full;
       logic                          aq_empty;
@@ -497,7 +501,8 @@ module m_vlsi_axi4_sram #(
   // RMW phase control, request / bank hash / arbitration
   // ============================================================================
   m_vlsi_rmw_ctl #(
-      .PARA_RMW_FAST(PARA_RMW_FAST)
+      .PARA_RMW_FAST(PARA_RMW_FAST),
+      .PARA_SAFE    (PARA_SAFETY_LEVEL >= 1 ? 1 : 0)
   ) u_rmw_ctl (
       .i_clk      (i_clk),
       .i_rst_n    (i_rst_n),
@@ -562,7 +567,8 @@ module m_vlsi_axi4_sram #(
       .PARA_IDX_WD   (PARA_SRAM_IDX_WD),
       .PARA_MGW      (LPARA_MGW),
       .PARA_RMW_FAST (PARA_RMW_FAST),
-      .PARA_DUP      (LPARA_LOCK)
+      .PARA_DUP      (LPARA_LOCK),
+      .PARA_SAFE     (PARA_SAFETY_LEVEL >= 1 ? 1 : 0)
   ) u_sram_ctrl (
       .i_clk           (i_clk),
       .i_rst_n         (i_rst_n),
@@ -599,7 +605,8 @@ module m_vlsi_axi4_sram #(
       .o_ecc_ce        (o_safe_ce),
       .o_ecc_ue        (w_ecc_ue_pulse),
       .o_cred          (w_cred),
-      .o_dup_err       (w_dup_err)
+      .o_dup_err       (w_dup_err),
+      .o_ret_perr      (w_perr_ret)
   );
 
   assign o_safe_ue = w_ecc_ue_pulse;
@@ -683,7 +690,9 @@ module m_vlsi_axi4_sram #(
         end
       end
 
-      // registered comparison: state of the heads (flops) and one flop per control output
+      // registered comparison: state of the heads (flops) and one flop per control output.
+      // The head payload flops have no reset (m_vlsi_axbeat): main and shadow power up with unrelated values,
+      // so the payload and the bank selects derived from it are compared only while the head is valid.
       always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_mm
         if (!i_rst_n) begin
           reg_mm_c    <= '0;
@@ -691,10 +700,12 @@ module m_vlsi_axi4_sram #(
           reg_mm_rd   <= 1'b0;
           reg_mm_cred <= 1'b0;
         end else begin
-          reg_mm_wr   <= ({w_wh_valid, w_wh_addr, w_wh_id, w_wh_last, w_wh_err} !=
-                          {s_wh_valid, s_wh_addr, s_wh_id, s_wh_last, s_wh_err});
-          reg_mm_rd   <= ({w_rh_valid, w_rh_addr, w_rh_id, w_rh_last, w_rh_err} !=
-                          {s_rh_valid, s_rh_addr, s_rh_id, s_rh_last, s_rh_err});
+          reg_mm_wr   <= (w_wh_valid != s_wh_valid) |
+                         (w_wh_valid & ({w_wh_addr, w_wh_id, w_wh_last, w_wh_err} !=
+                                        {s_wh_addr, s_wh_id, s_wh_last, s_wh_err}));
+          reg_mm_rd   <= (w_rh_valid != s_rh_valid) |
+                         (w_rh_valid & ({w_rh_addr, w_rh_id, w_rh_last, w_rh_err} !=
+                                        {s_rh_addr, s_rh_id, s_rh_last, s_rh_err}));
           reg_mm_cred <= (reg_cred_s != w_cred);
           reg_mm_c[0]  <= (o_awready != s_awready);
           reg_mm_c[1]  <= (w_ar_ready != s_arready);
@@ -706,8 +717,8 @@ module m_vlsi_axi4_sram #(
           reg_mm_c[7]  <= (w_rmw_start != s_rmw_start);
           reg_mm_c[8]  <= (w_wr_commit != s_wr_commit);
           reg_mm_c[9]  <= (w_rd_issue != s_rd_issue);
-          reg_mm_c[10] <= (w_bank_sel_wr != s_bank_wr);
-          reg_mm_c[11] <= (w_bank_sel_rd != s_bank_rd);
+          reg_mm_c[10] <= w_wh_valid & (w_bank_sel_wr != s_bank_wr);
+          reg_mm_c[11] <= w_rh_valid & (w_bank_sel_rd != s_bank_rd);
           reg_mm_c[12] <= (w_ph_rd != s_ph_rd);
           reg_mm_c[13] <= (w_ph_wr != s_ph_wr);
           reg_mm_c[14] <= (w_rmw_wr_now != s_wr_now);
@@ -731,7 +742,7 @@ module m_vlsi_axi4_sram #(
           .i_ecc_ue   (w_ecc_ue_pulse),
           .i_fifo_perr((|w_perr_f) | (LPARA_CTL != 0 ? (|w_lerr_f) : 1'b0)),
           .i_axb_perr (w_perr_axb_wr | w_perr_axb_rd),
-          .i_rmw_perr (w_perr_rmw | w_perr_ue_acc),
+          .i_rmw_perr (w_perr_rmw | w_perr_ue_acc | w_perr_ret),
           .i_lock_err (w_lock_err),
           .i_dup_err  (w_dup_err),
           .i_cred     (w_cred),
