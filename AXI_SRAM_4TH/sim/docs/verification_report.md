@@ -13,7 +13,7 @@
 | Fault injection (`sfault`), levels 1 and 2 | 0 silent in 6 campaigns of about 1 500 upsets each, over 47 hand-picked sites |
 | Mutation | 21/21 killed, 4/4 controls pass |
 | First plan (30 obligations, `00_plan/vplan.csv`) | 13 met (one of them, OB-30, by measurement only), none failing, **17 only partly met** (4.0.3) |
-| RTL changed | yes: five defects fixed (F19, F20, F26, F27, F28), all present in `main` |
+| RTL changed | yes: five defects fixed (F19, F20, F26, F27, F28). The first four reached `main` with PR #2; F28 is not in `main` |
 
 What a reader must not conclude: that the safety mechanisms are complete or certified. SP-13 and SP-17 pass only after an RTL change and a testbench classification, both made after the failure was seen, and nobody has reviewed any of this work.
 
@@ -254,7 +254,7 @@ Fault injection writes flip a flop once by direct assignment; it is the fault un
 
 ## 11. Bugs and fixes
 
-`../../doc/BUG_FIX_REPORT.md`; F19–F28 are new in this work. F19, F26, F27 and F28 are present in `main` today: F19 loses responses or data silently under a single upset at levels 1 and 2; F26 raises a false safety fault after reset at level 2; F27 leaves safety outputs undriven when the AR queue is not built; F28 lets an upset of the beat counter on the last beat pass the lockstep compare.
+`../../doc/BUG_FIX_REPORT.md`; F19–F28 are new in this work. F19, F20, F26 and F27 were fixed in `main` by PR #2 (merged 2026-12-08); F28 is still present in `main` until this change is merged. What each did: F19 loses responses or data silently under a single upset at levels 1 and 2; F26 raises a false safety fault after reset at level 2; F27 leaves safety outputs undriven when the AR queue is not built; F28 lets an upset of the beat counter on the last beat pass the lockstep compare.
 
 ## 12. AI provenance
 
