@@ -1,14 +1,14 @@
 metric      points      no fault runs           all runs
 branch         110        108   98.2%        110  100.0%
 line            98         97   99.0%         98  100.0%
-toggle        8878       8497   95.7%       8691   97.9%
+toggle        8958       8577   95.7%       8771   97.9%
 
 per file, no fault runs (covered/points)
 file                                     branch                line              toggle
 VLSIT_CELL_INV.sv                             -                   -          4/4 100.0%
 m_vlsi_arbiter.sv                    2/2 100.0%          2/2 100.0%        14/14 100.0%
-m_vlsi_axbeat.sv                   10/10 100.0%        15/15 100.0%      778/796  97.7%
-m_vlsi_axi4_sram.sv                  8/8 100.0%          9/9 100.0%    2475/2586  95.7%
+m_vlsi_axbeat.sv                   10/10 100.0%        15/15 100.0%      794/812  97.8%
+m_vlsi_axi4_sram.sv                  8/8 100.0%          9/9 100.0%    2539/2650  95.8%
 m_vlsi_axi_fifopack.sv               2/2 100.0%          2/2 100.0%      742/746  99.5%
 m_vlsi_bank_arb.sv                            -                   -      176/176 100.0%
 m_vlsi_ecc_achk.sv                            -          2/2 100.0%        38/40  95.0%

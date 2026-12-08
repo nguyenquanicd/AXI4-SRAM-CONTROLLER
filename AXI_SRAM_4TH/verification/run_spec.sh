@@ -1,13 +1,18 @@
 #!/bin/bash
 # Campaign of sim/docs/00_plan/spec_testplan.md (Verilator).  usage: ./run_spec.sh [output dir]  (default results/spec)
+# EXPSET=b takes the second set of expected values (spec_expected_b.svh; default dir results/spec_b).
 # Per configuration one build, then mode "spec" (directed obligations) and, where the plan asks for random
 # traffic (SP-01, SP-03), mode "rand" with 60 rounds. SP-22 (illegal configurations) uses Icarus.
 # summary.txt keeps the SPEC / CLASS / STAT / TB lines. A SPEC FAIL line is a result, not a script error.
+# After the campaign only summary.txt and the logs of runs that failed or did not complete stay.
 # Exit status: 0 every run completed, 1 a build or run did not complete, 2 stopped for low disk.
 V=$(cd "$(dirname "$0")" && pwd); cd "$V"; IP=$(cd "$V/.." && pwd)
-OUT=${1:-$V/results/spec}; mkdir -p "$OUT"; : > "$OUT/summary.txt"
+XDEF=""; [ "$EXPSET" = b ] && XDEF=-DSPEC_EXP_B
+OUT=${1:-$V/results/spec${EXPSET:+_$EXPSET}}; mkdir -p "$OUT"; : > "$OUT/summary.txt"
 export TMPDIR=${TMPDIR:-/tmp}
 status=0
+trap 'rm -rf "$TMPDIR/ax4_spec" "$TMPDIR/sp22.vvp"' EXIT
+tidy() { grep -q "^TB PASS" "$1" && ! grep -qE "^SPEC .*FAIL|BUILD_FAIL|%Error|Assertion" "$1" && rm -f "$1"; }
 #      tag      modes      defines
 LIST=$(cat <<'CFG'
 q0        spec+rand  -DBWE=1 -DECC=0
@@ -38,7 +43,7 @@ s1_arq0   rand       -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1 -DARQ0
 s2_arq0   spec+rand  -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DARQ0
 CFG
 )
-keep() { grep -E "^SPEC|  CLASS|^    fail:|^    miss|trials without|^STAT|^TB |BUILD_FAIL|%Error|Assertion" "$1" | head -150; }
+keep() { grep -E "^SPEC|  CLASS|^    fail:|^    miss|^    never used|trials without|^STAT|^TB |BUILD_FAIL|%Error|Assertion" "$1" | head -150; }
 while read -r tag modes defs <&3; do
   [ -z "$tag" ] && continue
   free=$(df -Pk "$TMPDIR" | tail -1 | awk '{print $4}')
@@ -46,13 +51,15 @@ while read -r tag modes defs <&3; do
   case $modes in sp19) m1=spec; export PLUS=+SP=19;; rand) m1=rand; export PLUS=;; *) m1=spec; export PLUS=;; esac
   r1=1; [ $m1 = rand ] && r1=60
   echo "=== $tag $modes $defs" >> "$OUT/summary.txt"
-  KEEP=1 ./run_spec1.sh $tag $m1 $r1 7 $defs > "$OUT/$tag.$m1.log" 2>&1
+  KEEP=1 ./run_spec1.sh $tag $m1 $r1 7 $defs $XDEF > "$OUT/$tag.$m1.log" 2>&1
   keep "$OUT/$tag.$m1.log" >> "$OUT/summary.txt"
   grep -q "^TB " "$OUT/$tag.$m1.log" || { echo "$tag $m1 DID NOT COMPLETE" >> "$OUT/summary.txt"; status=1; }
+  tidy "$OUT/$tag.$m1.log"
   if [ $modes = spec+rand ]; then
     "$TMPDIR/ax4_spec/$tag/sim" +MODE=rand +ROUNDS=60 +SEED=11 < /dev/null > "$OUT/$tag.rand.log" 2>&1
     keep "$OUT/$tag.rand.log" >> "$OUT/summary.txt"
     grep -q "^TB " "$OUT/$tag.rand.log" || { echo "$tag rand DID NOT COMPLETE" >> "$OUT/summary.txt"; status=1; }
+    tidy "$OUT/$tag.rand.log"
   fi
   rm -rf "$TMPDIR/ax4_spec/$tag" "$TMPDIR/ax4_spec/$tag.build.log"
 done 3<<< "$LIST"

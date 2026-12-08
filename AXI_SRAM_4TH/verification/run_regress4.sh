@@ -1,7 +1,8 @@
 #!/bin/bash
-# Regression of AXI_SRAM_4TH: <name> <mode> <rounds> <seed> <defines...>; 3 jobs at a time; summary in results/regress.txt
+# Regression of AXI_SRAM_4TH: <name> <mode> <rounds> <seed> <defines...>; JOBS at a time (default 1); summary in results/regress.txt
 V=$(cd "$(dirname "$0")" && pwd); cd $V; mkdir -p results
 export TAILN=4 TMPDIR=${TMPDIR:-/tmp}
+JOBS=${JOBS:-1}
 LIST=$(cat <<'CFG'
 qm_def      rand  8 1 -DBWE=1 -DECC=0
 b0          rand  8 2 -DBWE=0 -DRMWF=0 -DECC=0
@@ -46,7 +47,7 @@ i=0
 while read -r n rest; do
   [ -z "$n" ] && continue
   run1 $n $rest &
-  i=$((i+1)); if [ $((i % 3)) -eq 0 ]; then wait; fi
+  i=$((i+1)); if [ $((i % JOBS)) -eq 0 ]; then wait; fi
 done <<< "$LIST"
 wait
 # cycle equivalence: the same seed on builds that differ only in ECC / safety level must give the same
@@ -61,4 +62,5 @@ done
 eq=PASS
 for n in ecc_l0 ecc_l1 ecc_l2; do [ -s $tr/$n.txt ] && cmp -s $tr/noecc.txt $tr/$n.txt || eq=FAIL; done
 echo "cycle_equiv : TB $eq $(wc -l < $tr/noecc.txt) trace lines, noecc vs ecc_l0 / ecc_l1 / ecc_l2" >> results/regress.txt
+rm -rf $tr
 echo DONE >> results/regress.txt

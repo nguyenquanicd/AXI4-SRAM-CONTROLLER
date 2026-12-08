@@ -4,7 +4,13 @@
 // written with knowledge of the RTL: it implements the stimulus and applies the plan's pass criteria.
 //   +SP=<n> runs one obligation only. Output: one "SPEC SP-nn PASS|FAIL|NOT_EXERCISED|N/A" line each.
 
+// Two sets of expected values, each written by its own agent from the specification only:
+// default: from a behaviour extract; SPEC_EXP_B: from sections 2 to 6 of DESIGN.md verbatim.
+`ifdef SPEC_EXP_B
+`include "spec_expected_b.svh"
+`else
 `include "spec_expected.svh"
+`endif
 
   localparam int FSZ = $clog2(SW);                        // AXI size of a full-width beat
 
@@ -425,11 +431,11 @@
   endtask
 
   task automatic alm_class(input int c, input string name, input logic [7:0] must, input logic [7:0] any, input logic [7:0] may);
-    int n, nl, miss, extra, lagn, stick, cleanb, silent, dang, b, w, t_miss, t_n, t_silent;
+    int n, nl, miss, extra, lagn, stick, cleanb, silent, dang, b, w, t_miss, t_n, t_silent, unused;
     logic [7:0] src, xbits; bit dangerous, clean_ok;
     begin
       if (k_targets(c) == 0) begin $display("  CLASS %-16s N/A (state does not exist in this build)", name); return; end
-      n = 0; nl = 0; miss = 0; extra = 0; lagn = 0; stick = 0; cleanb = 0; silent = 0; dang = 0; xbits = 0;
+      unused = 0; n = 0; nl = 0; miss = 0; extra = 0; lagn = 0; stick = 0; cleanb = 0; silent = 0; dang = 0; xbits = 0;
       for (int f = 0; f < 4; f++) for (int s = 0; s < 3; s++) k_fill[f][s] = 0;
       k_hv[0] = 0; k_hv[1] = 0;
       for (int t = 0; t < k_targets(c); t++) begin
@@ -442,7 +448,12 @@
             n++; t_n++; w = k_w;
             if (dangerous) dang++;
             if (!clean_ok) cleanb++;
-            if ((src & must) != must || (any != 0 && (src & any) == 0)) begin
+            // Accepted by the user on 2026-12-08: a flip of the shadow arbiter's round-robin bit with no cycle of
+            // competing requests before reset never reaches a compared output. Counted and listed, not a miss.
+            if (c == C_SHADOW_CTRL && t == 0 && src == 0 && !dangerous && k_conf_after == 0) begin
+              unused++;
+              $display("    never used %s target %0d bit %0d seed %0d: no competing requests after the upset", name, t, b, alm_seed);
+            end else if ((src & must) != must || (any != 0 && (src & any) == 0)) begin
               miss++; t_miss++;
               if (miss <= 12) $display("    miss %s target %0d bit %0d seed %0d: src=%b must=%b any=%b dangerous=%0d last_beat_at_upset=%0d contended_cycles_after=%0d", name, t, b, alm_seed, src, must, any, dangerous, k_last, k_conf_after);
             end
@@ -457,8 +468,8 @@
         if (t_miss != 0) $display("    %s target %0d: %0d of %0d trials without the required bit (%0d of them dangerous and silent)", name, t, t_miss, t_n, t_silent);
         sp_chk(t_n != 0, {name, ": a target was never exercised"});
       end
-      $display("  CLASS %-16s L%0d trials=%0d not_live=%0d dangerous=%0d miss=%0d extra=%0d(%h) flt_lag=%0d not_sticky=%0d clean_run_bad=%0d silent_dangerous=%0d",
-               name, `ASIL, n, nl, dang, miss, extra, xbits, lagn, stick, cleanb, silent);
+      $display("  CLASS %-16s L%0d trials=%0d not_live=%0d dangerous=%0d miss=%0d extra=%0d(%h) flt_lag=%0d not_sticky=%0d clean_run_bad=%0d silent_dangerous=%0d never_used=%0d",
+               name, `ASIL, n, nl, dang, miss, extra, xbits, lagn, stick, cleanb, silent, unused);
       // the plan asks for these upsets with the FIFO empty, partly filled and full
       if (c == C_FIFO_POINTER || c == C_FIFO_FLAG || c == C_CREDIT) begin
         for (int f = 0; f < 4; f++) if (c == C_CREDIT ? (f == 1) : (f < k_targets(c) / 2)) begin
