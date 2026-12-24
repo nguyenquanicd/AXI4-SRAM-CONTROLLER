@@ -93,7 +93,7 @@ module m_vlsi_axfsm #(
   logic [PARA_SIZE_WD-1:0] reg_axsize;
   logic [PARA_ADDR_WD-1:0] size_bytes;
 
-  // Error (misaligned start address / oversized AxSIZE), latched for the burst
+  // Error (misaligned WRAP start / oversized AxSIZE / reserved AxBURST), latched for the burst
   logic                    reg_err;
   logic                    err_calc;
   logic [PARA_ADDR_WD-1:0] axsize_in_bytes;
@@ -193,15 +193,17 @@ module m_vlsi_axfsm #(
   // ============================================================================
   // Alignment / Oversize Error (Combinational at handshake, latched for burst)
   // ============================================================================
-  // A beat's start address must be a multiple of 2**AxSIZE, and AxSIZE itself
-  // must not request more bytes/beat than the bus width provides. INCR/WRAP
-  // beats after the first stay aligned automatically (address always advances
-  // by a multiple of 2**size), so checking once at the handshake is enough.
+  // AxSIZE must not request more bytes/beat than the bus width provides, the
+  // reserved AxBURST value 2'b11 is refused, and a WRAP start address must be a
+  // multiple of 2**AxSIZE (AXI4). INCR and FIXED may start unaligned: the address
+  // advances by 2**size and so stays in the bus word of the aligned beat address,
+  // and WSTRB selects the bytes of the first beat.
   assign axsize_in_bytes = {{(PARA_ADDR_WD - 1) {1'b0}}, 1'b1} << i_axsize;
   assign axsize_in_mask  = axsize_in_bytes - 1'b1;
 
   assign err_calc = (i_axsize > PARA_SIZE_WD'($clog2(PARA_BYTE_COUNT))) |
-                     ((i_axaddr & axsize_in_mask) != {PARA_ADDR_WD{1'b0}});
+                     (i_axburst == 2'b11) |
+                     ((i_axburst == 2'b10) & ((i_axaddr & axsize_in_mask) != {PARA_ADDR_WD{1'b0}}));
 
   always_ff @(posedge i_clk or negedge i_rst_n) begin
     if (!i_rst_n) reg_err <= 1'b0;

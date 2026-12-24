@@ -127,11 +127,15 @@ module m_vlsi_axbeat #(
   end
 
   // ============================================================================
-  // Alignment / oversize error (computed at the handshake from the AX inputs)
+  // Burst error (computed at the handshake from the AX inputs): AxSIZE wider than the
+  // bus, reserved AxBURST 2'b11, or a WRAP start not aligned to 2**AxSIZE. INCR and FIXED
+  // may start unaligned (AXI4): adding 2**AxSIZE keeps every beat in the bus word of the
+  // aligned beat address, and WSTRB selects the bytes of the first beat.
   // AxSIZE is 3 bits, so the alignment mask is at most 7 bits wide.
   // ============================================================================
   assign w_err_calc = (i_axsize > 3'(LPARA_BYTE_LSB)) |
-                      (|(i_axaddr[6:0] & ((7'd1 << i_axsize) - 7'd1)));
+                      (i_axburst == 2'b11) |
+                      ((i_axburst == 2'b10) & (|(i_axaddr[6:0] & ((7'd1 << i_axsize) - 7'd1))));
 
   // ============================================================================
   // WRAP window mask: window = 2**AxSIZE * (AxLEN + 1), AxLEN + 1 a power of two

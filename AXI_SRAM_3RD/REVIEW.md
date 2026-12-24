@@ -94,7 +94,7 @@ the SRAM latency is one cycle.
 Self-checking Icarus testbench (`verification/tb_axi_sram.sv`): AXI master with random valid
 gaps and random READY back-pressure, scoreboard on data/ID/RESP/RLAST, stability checks of
 B/R while stalled, X checks, a full-width SRAM address monitor (every write and read beat is
-compared with its expected word address), the read-credit invariant, misaligned/oversize bursts
+compared with its expected word address), the read-credit invariant, unaligned INCR/FIXED bursts (accepted), misaligned WRAP / oversize / reserved-type bursts
 (SLVERR, no write), WRAP/FIXED/INCR with narrow sizes, reset in the middle of traffic, and
 performance scenarios.
 
@@ -121,6 +121,12 @@ performance scenarios.
 
 ## 7. Limits
 
+* **Changes of 2026-12-24.** Unaligned INCR/FIXED bursts are accepted as AXI4 allows (they returned SLVERR).
+  SLVERR covers an oversized AxSIZE, the reserved AxBURST 2'b11 (it was written as WRAP with OKAY) and a
+  misaligned WRAP start. `PARA_NUM_BANKS` that is not a power of 2 is an elaboration error (3 banks lost
+  2 of 8 test words with OKAY). WLAST is not checked. Regression with the updated testbench:
+  `verification/run_regress_vl.sh` (Verilator), 16 `rand` runs and the `perf` run PASS. Mutation test
+  (`verification/run_mutants_vl.sh`): 20 of 20 mutants killed, 4 of 4 controls pass; M15 needs the bench check `CHECK_RDATA_IDLE`, because Verilator has no unknown values.
 * No VCS/VIP run: the 51 tests of 2ND were not executed on 3RD.
 * Area is a yosys estimate with assumed weights and timing is not signoff: `ltp` is a
   topological depth, not STA. No synthesis with a real library was done.

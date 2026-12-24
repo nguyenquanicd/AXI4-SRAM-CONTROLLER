@@ -75,8 +75,10 @@ module tb_axi_sram;
 
   function automatic int clog2f(input int v); int r; begin r = 0; while ((1 << r) < v) r++; clog2f = r; end endfunction
 
-  function automatic logic burst_err(input logic [AW-1:0] a, input logic [2:0] sz);
-    burst_err = (sz > clog2f(SW)) || ((a & ((AW'(1) << sz) - 1)) != 0);
+  // SLVERR: AxSIZE wider than the bus, reserved AxBURST 2'b11, WRAP start not aligned to AxSIZE.
+  // INCR and FIXED may start unaligned (AXI4).
+  function automatic logic burst_err(input logic [AW-1:0] a, input logic [2:0] sz, input logic [1:0] bt);
+    burst_err = (sz > clog2f(SW)) || (bt == 2'b11) || (bt == 2'b10 && (a & ((AW'(1) << sz) - 1)) != 0);
   endfunction
 
   // AXI beat address (non-error bursts)
@@ -103,7 +105,7 @@ module tb_axi_sram;
                            input logic [IW-1:0] id, input bit full_strb);
     int t; logic e; logic [AW-1:0] ba, wa; logic [DW-1:0] d; logic [SW-1:0] s;
     begin
-      t = n_aw; e = burst_err(a, sz);
+      t = n_aw; e = burst_err(a, sz, bt);
       aw_addr[t] = a; aw_len[t] = len; aw_size[t] = sz; aw_burst[t] = bt; aw_id[t] = id; aw_err[t] = e;
       for (int n = 0; n <= len; n++) begin
         d = {$urandom, $urandom}; s = full_strb ? '1 : SW'($urandom);
@@ -125,7 +127,7 @@ module tb_axi_sram;
                           input logic [IW-1:0] id);
     int t; logic e; logic [AW-1:0] ba, wa; logic [DW-1:0] d;
     begin
-      t = n_ar; e = burst_err(a, sz);
+      t = n_ar; e = burst_err(a, sz, bt);
       ar_addr[t] = a; ar_len[t] = len; ar_size[t] = sz; ar_burst[t] = bt; ar_id[t] = id;
       for (int n = 0; n <= len; n++) begin
         if (!e) begin
@@ -142,7 +144,7 @@ module tb_axi_sram;
 
   task automatic clear_tables; begin n_aw = 0; n_wb = 0; n_ar = 0; n_rb = 0; n_wq = 0; n_rq = 0; p_wq = 0; p_rq = 0; end endtask
 
-  // random legal burst inside [lo, hi) bytes; occasionally misaligned/oversize when allow_err
+  // random burst inside [lo, hi) bytes; occasionally unaligned, oversize or with the reserved type when allow_err
   task automatic rand_burst(input int lo, input int hi, input bit allow_err, output logic [AW-1:0] a, output logic [LW-1:0] len,
                             output logic [2:0] sz, output logic [1:0] bt);
     int bytes, maxlen, tries; int szb; logic [AW-1:0] sb;
@@ -155,13 +157,13 @@ module tb_axi_sram;
       else if ($urandom % 6 == 0) len = urand(16, 255);
       else len = urand(0, 15);
       if (bt == 2'b00 && len > 15) len = 15;        // AXI4: FIXED max 16 beats
+      if (allow_err && ($urandom % 16 == 0)) bt = 2'b11;         // reserved -> SLVERR
       bytes = (len + 1) * sb;
-      // address: aligned to size normally, occasionally unaligned (-> SLVERR) when allowed
+      // address: aligned to size normally, occasionally unaligned (WRAP -> SLVERR) when allowed
       tries = 0;
       do begin
         a = lo + ($urandom % (hi - lo));
         if (!(allow_err && ($urandom % 10 == 0))) a = a & ~(sb - 1);
-        if (bt == 2'b10 && !burst_err(a, sz)) begin end
         tries++;
       end while (tries < 50 && ((bt == 2'b10 ? ((a & ~((len+1)*sb - 1)) + (len+1)*sb > hi || (a & ~((len+1)*sb - 1)) < lo)
                                              : (a + (bt == 2'b00 ? 0 : bytes) > hi)) ));
@@ -260,6 +262,10 @@ module tb_axi_sram;
     // X checks on handshake controls
     if (^{awready, wready, arready, bvalid, rvalid} === 1'bx) begin errors++; $display("[%0t] ERR X on handshake control", $time); end
     if (^{bid, bresp, rid, rdata, rresp, rlast} === 1'bx) begin errors++; $display("[%0t] ERR X on B/R payload (valid b=%0d r=%0d)", $time, bvalid, rvalid); end
+`ifdef CHECK_RDATA_IDLE
+    // 2-state simulators: stands in for the X check above, the RTL drives RDATA to 0 while RVALID is low
+    if (!rvalid && rdata != 0) begin errors++; $display("[%0t] ERR RDATA not 0 while RVALID is low", $time); end
+`endif
     // B channel
     if (bvalid && bready) begin
       checks++;

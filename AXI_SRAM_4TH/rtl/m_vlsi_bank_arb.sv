@@ -60,7 +60,9 @@ module m_vlsi_bank_arb #(
   // checked when the beat is first requested, so a later RMW write phase cannot
   // be refused (only this channel pushes into BFIFO).
   assign o_req_write = i_wh_valid & ~i_wfifo_empty & (~i_wh_last | ~i_bfifo_full) & ~i_rmw_busy;
-  assign o_req_read  = i_rh_valid & i_rd_credit_ok;
+  // A read of the bank that the forced RMW write uses cannot issue in this cycle, so it does not
+  // request: the arbiter would count it as served and the write stream could starve it.
+  assign o_req_read  = i_rh_valid & i_rd_credit_ok & ~(i_rmw_wr_now & w_same_bank);
 
   generate
     if (PARA_NUM_BANKS <= 1) begin : g_single_bank
@@ -86,7 +88,7 @@ module m_vlsi_bank_arb #(
 
   assign o_rmw_start = o_wr_grant & i_wh_rmw;
   assign o_wr_commit = (o_wr_grant & ~i_wh_rmw) | i_rmw_wr_now;
-  // The forced RMW write blocks a read of its bank, an rmw_start blocks every read.
-  assign o_rd_issue  = w_rd_ok & ~o_rmw_start & ~(i_rmw_wr_now & w_same_bank);
+  // The forced RMW write blocks a read of its bank (see o_req_read), an rmw_start blocks every read.
+  assign o_rd_issue  = w_rd_ok & ~o_rmw_start;
 
 endmodule : m_vlsi_bank_arb

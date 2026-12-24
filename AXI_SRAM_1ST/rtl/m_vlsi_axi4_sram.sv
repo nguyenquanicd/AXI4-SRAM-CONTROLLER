@@ -281,6 +281,7 @@ module m_vlsi_axi4_sram #(
       .i_rfifo_full   (w_rfifo_full),
       .i_bfifo_data_out(w_bfifo_data_out),
       .i_bfifo_empty  (w_bfifo_empty),
+      .i_bfifo_full   (w_bfifo_full),
       .i_sram_rdata   (i_sram_rdata),
       .o_awfifo_data_in(w_awfifo_data_in),
       .o_awfifo_pop   (w_awfifo_pop),

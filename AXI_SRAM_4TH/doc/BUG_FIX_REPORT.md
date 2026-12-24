@@ -2,7 +2,7 @@
 
 Scope: every defect found and corrected while building `AXI_SRAM_4TH` from `AXI_SRAM_3RD`
 (RMW, ECC, ASIL-B/D mechanisms), including defects of the testbench and of the measurement
-flow. IDs F1–F28 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
+flow. IDs F1–F35 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
 not changed (its own findings are in `../../AXI_SRAM_3RD/REVIEW.md`).
 
 > **Correction (2026-12-07).** The first issue of this report (merged in PR #1) stated 155/155 and
@@ -72,7 +72,7 @@ proxy is noisy (±2 levels), so these are not STA results.
 | 64-bit data at ASIL-B/D | Rejected by guard (F18). Reopening needs a structural change (for example the UE flag per code word, ORed after the R FIFO) and a 64-bit system testbench; the current testbench is 32-bit only |
 | Watchdog and credit checks have no periodic self-test | No latent-fault coverage |
 | 2-bank safety configurations at 19 levels (flat proxy) | Open: needs STA; not tuned to the proxy |
-| `o_safe_src[7]` unknown after power-up in 4-state simulation (level 2) | Simulation only (both copies get the same signals); not changed |
+| `o_safe_src[7]` unknown in 4-state simulation (level 2) | Fixed for cycles without an access (F34); reading a word that was never written still gives X |
 | `AXI_SRAM_3RD/verification/run_regress.sh` | Re-run unchanged on 2026-12-05: 16 `rand` runs and the `perf` run PASS (`verification/results/3rd_regress.txt`); no change needed |
 
 ## 6. Defects found after PR #1 was merged (2026-12-07)
@@ -94,6 +94,46 @@ Campaign on the corrected RTL: level 1 3367 of 3367 and level 2 3347 of 3347 dan
 detected (47 sites, three configurations each); level 0 18 of 1138. The same testbench on the PR #1
 RTL reports 160 (level 1) and 147 (level 2) silent upsets. Single-point, single-bit upsets only; no
 SPFM/LFM/PMHF value, no detection-latency (FTTI) analysis. Not reviewed by an engineer.
+
+## 7. Defects of the implementation review (2026-12-24)
+
+| ID | Review | Packages | Before the fix | After the fix (same test, Verilator) |
+|---|---|---|---|---|
+| F29 | F-001 | 4TH | FAST read latency under a partial-write stream: 495 cycles (256 beats), 2031 (1024) | 5 and 5 |
+| F30 | F-002 | 4TH | 8-bit data: `WSTRB = 0` overwrites the byte; random test 567 / 583 / 614 byte errors (3 seeds) | byte kept; 0 / 0 / 0 |
+| F31 | F-004 | 4TH | `GRAN = 128` builds; a wrong-address word returns OKAY | elaboration error; `GRAN = 64` still builds |
+| F32 | F-005 | 2ND, 3RD, 4TH | 3 banks: 2 of 8 words lost with OKAY | elaboration error; 2 and 4 banks (4TH) lose none |
+| F33 | F-006 | 2ND, 3RD, 4TH | unaligned INCR: SLVERR, no write; type `2'b11`: OKAY, write | OKAY, write; SLVERR, no write |
+| F34 | F-007 | 4TH | compares active in every cycle | masked by use flags; 4-state simulation: unknown right after reset before, 0 after |
+| F35 | F-013 | 4TH | `SELRANGE` lint warning at 16-bit data | no warning |
+
+`AXI_SRAM_1ST` had three more defects, found while checking the review: 256-beat bursts dropped, WRAP
+without wrap, B responses lost when `BREADY` is held low (12 writes, 8 responses). All three are fixed.
+Lint (`verilator -Wall`, 12 configurations over the four packages): no new warning.
+
+Documented, not changed in the RTL (DESIGN.md 3.1 to 3.4, 4, 5): F-008 port list, F-009 reset, F-010 DFT,
+F-011 `WLAST`, F-012 4 KB crossing, F-014 unit of the error handling, F-015 `o_safe_flt` delay, F-016 SRAM
+outputs before the first access. Open: F-003 (no STA, CDC, RDC, SDC or synthesis evidence) and F-017
+(unused-signal and unconnected-output lint warnings of disabled options).
+
+Verification of the fixed RTL (Verilator 5.055, 2026-12-24):
+
+| Item | Result |
+|---|---|
+| Regression (`run_regress4_vl.sh`) | 39 of 39 runs PASS; same handshake trace without ECC and at levels 0, 1, 2 |
+| New testbench on the RTL before the fixes (`qm_def`, `b0f`) | both runs fail, as they must |
+| Fault injection, three configurations per level | level 1: 3379 of 3379, level 2: 3352 of 3352 dangerous upsets detected; level 0: 19 of 1141 |
+| Random power-up | 6 of 6 configurations PASS, no false alarm |
+| Specification-derived campaign | 26 of 26 configurations PASS (46 runs); 243 item checks PASS, 0 FAIL, 92 not applicable to their configuration. Built with `-Wno-USEBEFOREDECL`, because Verilator 5.055 rejects `k_bit` in `tb_spec_inject.svh` |
+| SP-22, illegal safety configurations (`run_sp22_vl.sh`) | 8 of 8 cases as expected |
+| Mutation test (`run_mutants4_vl.sh`, random power-up) | 21 of 21 mutants killed, 7 of 7 controls pass |
+| 4-state simulation of F34 (yosys `sim`; uninitialised SRAM, macro output unknown without a read; GRAN 32, GRAN 8 with strobes, GRAN 16 with 2 banks) | before: `o_safe_src[7]` and `o_safe_flt` unknown right after reset, without any access; after: 0 in all three. With only one of the two use flags removed the unknown value is back |
+| Code coverage | 41 of 41 runs PASS (the list of `run_cov4.sh` without the `pu_*` runs). Without fault / force runs: line including branch 191 of 194 (98.5 %), toggle 8581 of 8962 (95.7 %); all runs: 100 % and 97.9 %. The three missing points are the watchdog time-out in `m_vlsi_safe_mon.sv`, as before the fixes; no point on a line changed by the fixes is missing. Verilator 5.055 counts branches as lines, 5.053 reported them apart. Functional coverage: not measured |
+| Logic depth, yosys proxy, flat, same script before → after | default 15 → 15; FAST 18 → 18; level 2 19 → 20; level 1, 2 banks 21 → 20; level 2, 2 banks 20 → 20 (noise ±2, not STA; the figures of DESIGN.md section 7 were not re-measured) |
+
+Not run: the VCS tests of 2ND, STA, CDC and RDC. The guards of SP-22 are `initial $error`: they report in simulation only, not in
+lint or elaboration. The two flops added by F34 (`reg_dec_use`, `reg_enc_use`) are not in the list of injected sites: an
+upset that keeps one of them at 0 disables its ECC copy compare without an alarm.
 
 The ASIL labels describe mechanisms and a measured injection result of this RTL. They are not
 an ISO 26262 certification.

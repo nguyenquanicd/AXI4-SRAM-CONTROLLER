@@ -21,7 +21,7 @@ This document describes the **AXI4 SRAM Controller**, a hardware IP block that p
 | **Arbitration** | Round-robin between read and write SRAM requests; per-bank when `PARA_NUM_BANKS` > 1 |
 | **Narrow Transfers** | Supported — `AxSIZE` selects 1 to `PARA_DATA_WD/8` bytes/beat; address stride follows `2**AxSIZE` |
 | **Byte Strobe** | Supported — `WSTRB` masks individual byte lanes on writes |
-| **Error Response** | `BRESP`/`RRESP` return `SLVERR` when a burst's start address is misaligned to `2**AxSIZE`, or `AxSIZE` exceeds the bus width |
+| **Error Response** | `BRESP`/`RRESP` return `SLVERR` when `AxSIZE` exceeds the bus width, `AxBURST` is the reserved value `2'b11`, or a WRAP start address is misaligned to `2**AxSIZE`. INCR and FIXED bursts may start unaligned |
 | **SRAM Banking** | Optional multi-bank SRAM (`PARA_NUM_BANKS`, power of 2) with address-hash-based bank routing for read/write parallelism |
 
 ---
@@ -52,7 +52,7 @@ This document describes the **AXI4 SRAM Controller**, a hardware IP block that p
 | Signal | Direction | Description |
 |--------|-----------|-------------|
 | `o_bid` | Output | Write response ID |
-| `o_bresp` | Output | Write response — `OKAY` (2'b00), or `SLVERR` (2'b10) if the burst's start address was misaligned to `2**AWSIZE` or `AWSIZE` exceeded the bus width |
+| `o_bresp` | Output | Write response — `OKAY` (2'b00), or `SLVERR` (2'b10) if `AWSIZE` exceeded the bus width, `AWBURST` was `2'b11`, or a WRAP start address was misaligned to `2**AWSIZE` |
 | `o_bvalid` | Output | Write response valid |
 | `i_bready` | Input | Write response ready |
 
@@ -72,7 +72,7 @@ This document describes the **AXI4 SRAM Controller**, a hardware IP block that p
 |--------|-----------|-------------|
 | `o_rid` | Output | Read response ID |
 | `o_rdata` | Output | Read data |
-| `o_rresp` | Output | Read response — `OKAY` (2'b00), or `SLVERR` (2'b10) if that beat's burst had a misaligned start address / oversized ARSIZE |
+| `o_rresp` | Output | Read response — `OKAY` (2'b00), or `SLVERR` (2'b10) if that beat's burst had an oversized ARSIZE, `ARBURST = 2'b11`, or a misaligned WRAP start address |
 | `o_rvalid` | Output | Read data valid |
 | `o_rlast` | Output | Last read data beat |
 | `i_rready` | Input | Read data ready |
@@ -197,11 +197,14 @@ Two independent AXFSM instances handle the AW and AR channels. Each FSM has two 
 
 **Last Beat:** `o_last` is asserted when the beat counter equals 1 (the final beat of the burst).
 
-**Alignment / Oversize Error:** Computed once at the handshake and held for the whole burst (INCR/WRAP
-beats after the first stay aligned automatically since the address always advances by a multiple of
-`size_bytes`):
+**Alignment / Oversize Error:** Computed once at the handshake and held for the whole burst:
 - `i_axsize > log2(PARA_DATA_WD/8)` — the master requested more bytes/beat than the bus can carry, or
-- `i_axaddr & (size_bytes - 1) != 0` — the start address isn't a multiple of `size_bytes`.
+- `i_axburst == 2'b11` — reserved burst type, or
+- WRAP with `i_axaddr & (size_bytes - 1) != 0` — AXI4 requires an aligned start address for WRAP.
+
+INCR and FIXED may start unaligned (AXI4). The address advances by `size_bytes`, so every beat stays in
+the bus word of its aligned address, and `WSTRB` selects the bytes of the first beat. The low
+`log2(PARA_DATA_WD/8)` bits of `o_sram_addr` are then not zero; the SRAM must use the word address only.
 
 The result (`o_err`) is pushed into AW/ARFIFO alongside `addr`/`id`/`last` and turned into `SLVERR` by
 `m_vlsi_sram_misc` (see section 5) instead of silently corrupting or accepting the transfer.
@@ -209,7 +212,7 @@ The result (`o_err`) is pushed into AW/ARFIFO alongside `addr`/`id`/`last` and t
 ```mermaid
 stateDiagram-v2
     [*] --> S_IDLE
-    S_IDLE --> S_ADDR: hs (AXVALID & AXREADY)\ncapture addr/len/burst/id/axsize\nreg_cnt_addr <= axlen+1\nreg_err <= misaligned | oversize
+    S_IDLE --> S_ADDR: hs (AXVALID & AXREADY)\ncapture addr/len/burst/id/axsize\nreg_cnt_addr <= axlen+1\nreg_err <= oversize | reserved burst | misaligned WRAP
     S_ADDR --> S_ADDR: beat_fire (FIFO not full & !cnt_done)\npush {addr,id,last,err}\naddr = addr_calc (INCR: +=size_bytes; WRAP: +=size_bytes, wrapping at the window boundary)\ncnt_addr--
     S_ADDR --> S_IDLE: cnt_addr_done (last beat pushed)
     note right of S_ADDR
@@ -326,7 +329,7 @@ fan-out, and the err→SLVERR response muxes.*
 
 `AxSIZE` (`i_awsize`/`i_arsize`) selects `2**AxSIZE` bytes per beat, from 1 byte up to the full bus
 width (`PARA_DATA_WD/8`). The AXFSM (section 1) uses this size — not a fixed `PARA_DATA_WD/8` — for the
-INCR/WRAP address stride and the WRAP mask, and validates it against alignment/bus-width at the
+INCR/WRAP address stride and the WRAP mask, and validates it (burst error check, section 1) at the
 handshake. `m_vlsi_sram_misc` doesn't need to know the size directly: it always presents a full
 `PARA_DATA_WD`-wide word to the SRAM, and `WSTRB` (section below) is what actually narrows a write down
 to the requested byte lane(s). Reads always return the full word; only the byte lane(s) at the
@@ -428,7 +431,7 @@ passing** at both `PARA_NUM_BANKS=2` and `PARA_NUM_BANKS=4` (2026-09-26, `make r
 
 1. Master asserts `i_awvalid` with address, `i_awlen`, `i_awburst`, `i_awid`, `i_awsize`
 2. Controller asserts `o_awready` if FSM is idle and AWFIFO has space
-3. FSM transitions to `S_ADDR`, checks the start address against `i_awsize` alignment/bus-width
+3. FSM transitions to `S_ADDR`, checks `i_awsize`, `i_awburst` and the WRAP alignment
    (latching `err` for the burst), and begins pushing burst addresses into AWFIFO at a `2**i_awsize`
    stride
 4. Master asserts `i_wvalid` with write data and `i_wstrb`
@@ -456,7 +459,7 @@ sequenceDiagram
 
     M->>FSM: AWVALID, awaddr/len/burst/id/awsize
     FSM-->>M: AWREADY (idle & AWFIFO not full)
-    FSM->>FSM: check align(awaddr, 2**awsize) -> latch err
+    FSM->>FSM: check awsize, awburst, WRAP alignment -> latch err
     loop each beat
         FSM->>AWF: push {last, err, id, addr}
     end
@@ -480,7 +483,7 @@ sequenceDiagram
 
 1. Master asserts `i_arvalid` with address, `i_arlen`, `i_arburst`, `i_arid`, `i_arsize`
 2. Controller asserts `o_arready` if FSM is idle and ARFIFO has space
-3. FSM transitions to `S_ADDR`, checks the start address against `i_arsize` alignment/bus-width
+3. FSM transitions to `S_ADDR`, checks `i_arsize`, `i_arburst` and the WRAP alignment
    (latching `err` for the burst), and begins pushing burst addresses into ARFIFO at a `2**i_arsize`
    stride
 4. Read is granted when ARFIFO is non-empty, RFIFO is not full, and no read is pending; if a pending
@@ -504,7 +507,7 @@ sequenceDiagram
 
     M->>FSM: ARVALID, araddr/len/burst/id/arsize
     FSM-->>M: ARREADY (idle & ARFIFO not full)
-    FSM->>FSM: check align(araddr, 2**arsize) -> latch err
+    FSM->>FSM: check arsize, arburst, WRAP alignment -> latch err
     loop each beat
         FSM->>ARF: push {last, err, id, addr}
     end
@@ -527,7 +530,7 @@ sequenceDiagram
 | **No locking** | Locked transfers not supported |
 | **Single read in-flight** | Only one SRAM read can be pending at a time (`reg_rd_pending`), system-wide — not per-bank even when `PARA_NUM_BANKS` > 1 |
 | **Read throughput capped at 0.5 beat/cycle** | Direct consequence of the single-read-in-flight design: `reg_rd_pending` is set the cycle a read issues and only clears the *following* cycle (when its data is pushed to RFIFO), so `o_req_read` (gated by `~reg_rd_pending`) can grant at most once every 2 cycles even under continuous back-to-back read requests with RFIFO never full. Sustained read-only traffic is therefore bounded to half the SRAM's cycle rate, independent of `PARA_NUM_BANKS`. |
-| **Only one error condition detected** | `SLVERR` is generated solely for a misaligned start address / oversized AxSIZE. No other error sources (e.g. address decode, ECC) are modeled — a valid, aligned access is always `OKAY` |
+| **Only one error condition detected** | `SLVERR` is generated solely for an oversized AxSIZE, the reserved AxBURST `2'b11` or a misaligned WRAP start address. No other error sources (e.g. address decode, ECC) are modeled — a valid, aligned access is always `OKAY` |
 | **SLVERR writes perform no SRAM write** | A write burst whose latched `err` bit is set still pops AWFIFO/WFIFO and posts BRESP=SLVERR normally, but `o_sram_we` is suppressed for that beat — the SRAM contents are left unmodified rather than written with a misaligned/oversized request. |
 | **Bank hashing doesn't add capacity** | With `PARA_NUM_BANKS` > 1, each bank receives the full un-hashed address (access-parallelism only); it does not partition/multiply total addressable capacity — see Design Description section 8 |
 | **i_wlast unused** | The WLAST input is present in the port list but not used internally; last-beat tracking is done by the AXFSM |
@@ -543,7 +546,7 @@ sequenceDiagram
 | `PARA_ID_WD` | Integer | 4 | AXI ID width in bits |
 | `PARA_LEN_WD` | Integer | 8 | Burst length field width (supports up to 256 beats) |
 | `PARA_FIFO_DEPTH` | Integer | 8 | All FIFO depths (power of 2). All 5 FIFOs share the same depth. |
-| `PARA_NUM_BANKS` | Integer | 1 | Number of parallel SRAM banks (power of 2). 1 = original single-SRAM behavior; see Design Description section 8. |
+| `PARA_NUM_BANKS` | Integer | 1 | Number of parallel SRAM banks (power of 2; any other value is an elaboration error). 1 = original single-SRAM behavior; see Design Description section 8. |
 
 ---
 
@@ -576,6 +579,7 @@ sequenceDiagram
 | 1.4 | 2026-09-24 | Bug fix: `m_vlsi_axfsm` WRAP burst addressing now computes the true AXI4 wrap-boundary window (`addr_calc` wraps to `reg_wrap_lower` when the next step would land on the window's upper boundary) instead of behaving identically to INCR (a WRAP burst previously ran past its window instead of wrapping, e.g. a 4-beat/32-bit WRAP at `0x88` wrote `0x88,0x8C,0x90,0x94` instead of `0x88,0x8C,0x80,0x84`, silently corrupting adjacent memory). `sim/vcs/env/axi_svt_basic_env.sv`'s testbench reference model (`next_addr()`) had the identical bug — masked because every existing WRAP test either checked beat data against write order rather than absolute address, or used the same buggy model for both the write and the read-back check — and was fixed the same way; a new regression test (`wrap_window_spec_check_axi_sram_test`) directly verifies the spec-correct wrap addresses and that the previously-overwritten addresses are left untouched. **Confirmed**: full 51-test `run_all_1`-`run_all_5` suite passes with this fix, including the new test (2026-09-26) |
 | 1.5 | 2026-09-26 | Bug fix: `m_vlsi_sram_misc` now suppresses `o_sram_we` when a write beat's latched `err` bit is set — a SLVERR write previously still wrote the SRAM with the misaligned/oversized request's data; it now still pops AWFIFO/WFIFO and posts BRESP=SLVERR normally but performs no memory side effect. Test infra: added directed `PARA_NUM_BANKS>1` coverage (`multibank_concurrency_check_{2,4}banks_axi_sram_test`, `make run_multibank`, each bank count built separately via a new `NUM_BANKS` Makefile var); added a `sim/vcs/Makefile` guard that fails fast with a clear message if `VIP_AMBA_HOME`/`VIP_SVT_HOME`/`VIP_COMMON_HOME` are exported but empty (previously a silent, confusing build break); documented why `reset_mid_burst_axi_sram_test` stays out of the default regression groups (VIP master stops issuing after a reset lands mid-write). Documentation: recorded the pre-existing "read throughput capped at 0.5 beat/cycle" characteristic of the single-read-in-flight design (Constraints and Limitations) — not a behavior change. **Confirmed**: full 51-test `run_all_1`-`run_all_5` suite passes with this fix (2026-09-26), including the extended `misaligned_addr_slverr_axi_sram_test` (now also checks the SRAM write was suppressed) and the new `multibank_concurrency_check_{2,4}banks_axi_sram_test` (`make run_multibank`) |
 | 1.6 | 2026-09-26 | Refactor: split the monolithic `m_vlsi_sram_misc` body into three sub-modules for maintainability — `m_vlsi_axi_fifopack` (FIFO packing/unpacking), `m_vlsi_bank_arb` (request gen, bank-hash, grant/issue, FIFO push/pop control), `m_vlsi_sram_fanout` (per-bank SRAM fan-out + read pipeline register). `m_vlsi_sram_misc` itself is now a thin structural wrapper instantiating those three with an unchanged external port list, so `m_vlsi_axi4_sram.sv`'s instantiation needed no edit. All expressions were moved verbatim (no rewrites), keeping the `PARA_NUM_BANKS<=1` grant-logic branch exactly as originally written per the risk noted in `m_vlsi_bank_arb`'s own comments. No behavior/timing change — pure internal restructuring. **Confirmed**: full 51-test `run_all` suite passes (2026-09-26), and both `run_multibank` configs (`PARA_NUM_BANKS=2`, `PARA_NUM_BANKS=4`) pass, confirming the split's inter-module wiring is correct in both the single-bank and multi-bank generate branches |
+| 1.7 | 2026-12-24 | Behaviour change: unaligned INCR/FIXED bursts are accepted (AXI4); `SLVERR` now covers oversized AxSIZE, reserved AxBURST `2'b11` (it was written as WRAP with `OKAY`) and a misaligned WRAP start. A `PARA_NUM_BANKS` that is not a power of 2 is an elaboration error (it dropped accesses silently). `misaligned_addr_slverr_axi_sram_test` now uses a WRAP burst; it was not re-run (no VCS/VIP available) |
 
 ---
 
