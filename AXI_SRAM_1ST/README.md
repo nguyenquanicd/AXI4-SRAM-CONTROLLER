@@ -126,14 +126,14 @@ Two independent AXFSM instances handle the AW and AR channels. Each FSM has two 
 
 **Address Calculation:**
 - On handshake, the FSM loads `i_axaddr`, `i_axlen`, `i_axburst`, and `i_axid` into registers.
-- The beat counter is initialized to `i_axlen + 1`.
+- The beat counter (`PARA_LEN_WD + 1` bits) is initialized to `i_axlen + 1`.
 - Each time a beat is pushed to the FIFO, the counter decrements and the address is updated:
 
 | Burst Type | Address Update |
 |------------|---------------|
 | FIXED (00) | Address unchanged |
 | INCR (01) | `addr = addr + (PARA_DATA_WD / 8)` |
-| WRAP (10) | `addr = (addr + (PARA_DATA_WD / 8)) & ~(PARA_DATA_WD/8 - 1)` |
+| WRAP (10) | `addr = (addr & ~mask) \| ((addr + PARA_DATA_WD / 8) & mask)`, `mask = (AXLEN + 1) * (PARA_DATA_WD / 8) - 1` (AXI4 wrap window) |
 
 **Last Beat:** `o_last` is asserted when the beat counter equals 1 (the final beat of the burst).
 
@@ -198,7 +198,7 @@ The AXI ID (`PARA_ID_WD` bits) is preserved end-to-end from the address channel 
 - When arbiter selects write (`i_arb_write_en = 1`), the AWFIFO and WFIFO are popped simultaneously.
 - SRAM address comes from AWFIFO, write data from WFIFO.
 - `o_sram_we` is asserted for the write cycle.
-- When the `last` flag from AWFIFO is set, a BRESP entry is pushed to BFIFO.
+- When the `last` flag from AWFIFO is set, a BRESP entry is pushed to BFIFO. The last beat of a burst is not requested while BFIFO is full, so a stalled `i_bready` cannot lose a response.
 
 **Read path:**
 - When arbiter selects read (`i_arb_sel = 1` & `~i_arb_write_en`), a read is issued to SRAM.
@@ -255,6 +255,7 @@ The AXI ID (`PARA_ID_WD` bits) is preserved end-to-end from the address channel 
 | **Single read in-flight** | Only one SRAM read can be pending at a time (`reg_rd_pending`) |
 | **BRESP always OKAY** | Write response is always 2'b00, no error detection |
 | **RRESP always OKAY** | Read response is always 2'b00, no error detection |
+| **Reserved burst type** | `AXBURST = 2'b11` is handled as WRAP; there is no error response |
 | **i_wlast unused** | The WLAST input is present in the port list but not used internally; last-beat tracking is done by the AXFSM |
 
 ---
@@ -293,6 +294,7 @@ The AXI ID (`PARA_ID_WD` bits) is preserved end-to-end from the address channel 
 |---------|------|-------------|
 | 1.0 | 2026-04-02 | Initial specification |
 | 1.1 | 2026-04-11 | Updated to match actual RTL implementation: corrected parameters, FIFO structure, arbiter behavior, read path model |
+| 1.2 | 2026-12-24 | Bug fixes: 256-beat bursts were dropped (beat counter one bit too narrow); WRAP bursts did not wrap; a write response was lost when BFIFO was full |
 
 ---
 

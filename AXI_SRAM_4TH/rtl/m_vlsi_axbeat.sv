@@ -135,11 +135,15 @@ module m_vlsi_axbeat #(
   end
 
   // ============================================================================
-  // Alignment / oversize error (computed at the handshake from the AX inputs)
+  // Burst error (computed at the handshake from the AX inputs): AxSIZE wider than the
+  // bus, reserved AxBURST 2'b11, or a WRAP start not aligned to 2**AxSIZE. INCR and FIXED
+  // may start unaligned (AXI4): adding 2**AxSIZE keeps every beat in the bus word of the
+  // aligned beat address, and WSTRB selects the bytes of the first beat.
   // AxSIZE is 3 bits, so the alignment mask is at most 7 bits wide.
   // ============================================================================
   assign w_err_calc = (i_axsize > 3'(LPARA_BYTE_LSB)) |
-                      (|(i_axaddr[6:0] & ((7'd1 << i_axsize) - 7'd1)));
+                      (i_axburst == 2'b11) |
+                      ((i_axburst == 2'b10) & (|(i_axaddr[6:0] & ((7'd1 << i_axsize) - 7'd1))));
 
   // ============================================================================
   // Flip mask (computed at the handshake from the AX inputs)
@@ -252,7 +256,7 @@ module m_vlsi_axbeat #(
         end
       end
 
-      // the error flag arrives late (4 KB check): kept out of the parity and stored as an inverted copy
+      // the error flag arrives late (burst error check): kept out of the parity and stored as an inverted copy
       logic reg_errn;
       logic w_err_n;                       // explicit kept inverter cell on the D path of every complement copy
       (* keep_hierarchy = "yes", dont_touch = "true" *)

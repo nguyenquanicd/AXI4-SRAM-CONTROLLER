@@ -55,6 +55,7 @@ module m_vlsi_sram_misc #(
     input logic                               i_rfifo_full,
     input logic [             PARA_ID_WD+1:0] i_bfifo_data_out,
     input logic                               i_bfifo_empty,
+    input logic                               i_bfifo_full,
 
     // ============================================================================
     // SRAM Read Data Input
@@ -122,7 +123,9 @@ module m_vlsi_sram_misc #(
 
   assign o_bfifo_data_in = {i_awfifo_data_out[PARA_ADDR_WD+PARA_ID_WD-1:PARA_ADDR_WD], 2'b00};
 
-  assign o_req_write = ~i_awfifo_empty & ~i_wfifo_empty;
+  // The last beat of a burst pushes a BRESP: it waits while BFIFO has no room.
+  assign o_req_write = ~i_awfifo_empty & ~i_wfifo_empty &
+                       (~i_awfifo_data_out[PARA_ADDR_WD+PARA_ID_WD] | ~i_bfifo_full);
   assign o_req_read  = ~i_arfifo_empty & ~i_rfifo_full & ~reg_rd_pending;
 
   assign o_sram_addr  = i_arb_write_en ? i_awfifo_data_out[PARA_ADDR_WD-1:0] : i_arfifo_data_out[PARA_ADDR_WD-1:0];

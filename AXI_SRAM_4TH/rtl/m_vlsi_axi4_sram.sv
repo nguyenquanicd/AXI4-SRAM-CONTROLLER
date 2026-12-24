@@ -178,6 +178,14 @@ module m_vlsi_axi4_sram #(
     if (PARA_ECC_EN != 0 && (PARA_DATA_WD % PARA_ECC_GRAN != 0 || PARA_ECC_GRAN % 8 != 0)) begin : g_bad_gran
       initial $error("PARA_ECC_GRAN must divide PARA_DATA_WD and be a multiple of 8");
     end
+    // m_vlsi_ecc_func.svh builds at most 128 columns (data bits + word address bits) and 10-bit syndromes
+    if (PARA_ECC_EN != 0 && (PARA_ECC_GRAN > 64 || PARA_ECC_GRAN + PARA_SRAM_IDX_WD > 128)) begin : g_bad_gran_max
+      $error("PARA_ECC_GRAN must be 8, 16, 32 or 64, and PARA_ECC_GRAN + PARA_SRAM_IDX_WD at most 128");
+    end
+    // the bank select uses $clog2(PARA_NUM_BANKS) address bits: other counts would drop accesses
+    if (PARA_NUM_BANKS < 1 || (PARA_NUM_BANKS & (PARA_NUM_BANKS - 1)) != 0) begin : g_bad_banks
+      $error("PARA_NUM_BANKS must be a power of 2 (1, 2, 4, ...)");
+    end
   endgenerate
 
   // Safety detector wires

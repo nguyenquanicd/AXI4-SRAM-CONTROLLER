@@ -3612,17 +3612,19 @@ class axi_svt_basic_env extends vmm_group;
 
     tr = new(null, cfg.master_cfg[0]);
     tr.xact_type = svt_axi_transaction::WRITE;
-    tr.addr = 32'h0000_0D01;  // not a multiple of 4
+    tr.addr = 32'h0000_0D01;  // not a multiple of 4: illegal for WRAP (an unaligned INCR start is legal)
     tr.id = 4'h8;
-    tr.burst_type = svt_axi_transaction::INCR;
+    tr.burst_type = svt_axi_transaction::WRAP;
     tr.burst_size = svt_axi_transaction::BURST_SIZE_32BIT;
-    tr.burst_length = 1;
-    tr.data = new[1];
-    tr.wstrb = new[1];
-    tr.wvalid_delay = new[1];
-    tr.data[0] = 32'hDEADBEEF;
-    tr.wstrb[0] = 4'hF;
-    tr.wvalid_delay[0] = 0;
+    tr.burst_length = 2;
+    tr.data = new[2];
+    tr.wstrb = new[2];
+    tr.wvalid_delay = new[2];
+    foreach (tr.data[i]) begin
+      tr.data[i] = 32'hDEADBEEF;
+      tr.wstrb[i] = 4'hF;
+      tr.wvalid_delay[i] = 0;
+    end
     axi_system_group.master[0].xactor.xact_chan.put(tr);
     tr.notify.wait_for(vmm_data::ENDED);
 

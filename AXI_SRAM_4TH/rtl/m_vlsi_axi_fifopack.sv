@@ -88,7 +88,8 @@ module m_vlsi_axi_fifopack #(
     end else begin : g_nowflag
       assign o_wfifo_data_in = {i_wstrb, i_wdata};
       assign o_wr_partial    = 1'b0;
-      assign o_wr_any        = 1'b1;
+      // no stored flags: every macro group is one byte, so the strobe itself tells whether a byte is written
+      assign o_wr_any        = |i_wfifo_data_out[PARA_DATA_WD+LPARA_STRB_WD-1:PARA_DATA_WD];
     end
   endgenerate
 

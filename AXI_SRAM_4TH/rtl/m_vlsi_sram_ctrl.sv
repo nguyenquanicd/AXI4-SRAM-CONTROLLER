@@ -195,6 +195,7 @@ module m_vlsi_sram_ctrl #(
         // registered before the OR, so the compare path is the decoder plus one XOR (PARA_ECC_GRAN <= 32 at
         // the safety levels, see the guard in the top level).
         logic [PARA_DATA_WD+2*PARA_NG-1:0] reg_dmm;
+        logic reg_dec_use;                // the registered difference belongs to a word that was used
         for (genvar g = 0; g < PARA_NG; g++) begin : g_grp
           logic [PARA_ECC_GRAN-1:0] s_data;
           logic s_sbe, s_ue, s_aerr;
@@ -221,7 +222,16 @@ module m_vlsi_sram_ctrl #(
             end
           end
         end
-        assign w_dmm = |reg_dmm;
+        // The decoder input is used only in the cycle a read or an RMW read returns. Other cycles are not
+        // compared: the macro output may be unknown there and the source bit of the monitor is sticky.
+        always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_dec_use
+          if (!i_rst_n) begin
+            reg_dec_use <= 1'b0;
+          end else begin
+            reg_dec_use <= reg_rd_pending | i_ph_rd;
+          end
+        end
+        assign w_dmm = reg_dec_use & (|reg_dmm);
       end else begin : g_nodup
         assign w_dmm = 1'b0;
       end
@@ -237,8 +247,9 @@ module m_vlsi_sram_ctrl #(
 
   // Code words that an RMW rewrites: with a macro strobe per code word only the words with a
   // strobe bit (the others are not written), with a whole-word macro write all of them.
+  // Without ECC there is no code word (w_sbe_g and w_ue_g are 0) and PARA_ECC_GRAN has no meaning.
   generate
-    if (PARA_MGW == 1) begin : g_touch_all
+    if (PARA_MGW == 1 || PARA_ECC_EN == 0) begin : g_touch_all
       assign w_touch_g = {PARA_NG{1'b1}};
     end else begin : g_touch_grp
       always_comb begin : p_com_touch
@@ -313,6 +324,7 @@ module m_vlsi_sram_ctrl #(
       assign w_wd_word = {w_chk, w_wd_pre};
       if (PARA_DUP != 0) begin : g_dup
         logic [PARA_NG-1:0] reg_emm;
+        logic reg_enc_use;                // the registered difference belongs to a committed write
         for (genvar g = 0; g < PARA_NG; g++) begin : g_grp
           logic [PARA_CB-1:0] s_chk;
           (* keep_hierarchy = "yes", dont_touch = "true" *)
@@ -333,7 +345,14 @@ module m_vlsi_sram_ctrl #(
             end
           end
         end
-        assign w_emm = |reg_emm;
+        always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_enc_use
+          if (!i_rst_n) begin
+            reg_enc_use <= 1'b0;
+          end else begin
+            reg_enc_use <= i_wr_commit;
+          end
+        end
+        assign w_emm = reg_enc_use & (|reg_emm);
       end else begin : g_nodup
         assign w_emm = 1'b0;
       end

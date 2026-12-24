@@ -62,7 +62,8 @@ module m_vlsi_axfsm #(
   logic                    nxt_state;
 
   // Address counter
-  logic [ PARA_LEN_WD-1:0] reg_cnt_addr;
+  // One bit wider than i_axlen: a 256-beat burst (i_axlen = 255) holds the beat count 256.
+  logic [   PARA_LEN_WD:0] reg_cnt_addr;
   logic                    cnt_addr_done;
 
   // Burst type register
@@ -79,6 +80,9 @@ module m_vlsi_axfsm #(
   logic [PARA_ADDR_WD-1:0] addr_incr;
   logic [PARA_ADDR_WD-1:0] addr_wrap;
   logic [PARA_ADDR_WD-1:0] addr_calc;
+
+  // WRAP window mask (window size in bytes - 1), captured at the handshake
+  logic [PARA_ADDR_WD-1:0] reg_wrap_mask;
 
   // Handshake detect (combinational)
   logic                    hs;
@@ -124,13 +128,13 @@ module m_vlsi_axfsm #(
   // Address Counter Logic
   // ============================================================================
   always_ff @(posedge i_clk or negedge i_rst_n) begin
-    if (!i_rst_n) reg_cnt_addr <= {PARA_LEN_WD{1'b0}};
-    else if (hs) reg_cnt_addr <= i_axlen + {{(PARA_LEN_WD - 1) {1'b0}}, 1'b1};
+    if (!i_rst_n) reg_cnt_addr <= {(PARA_LEN_WD + 1) {1'b0}};
+    else if (hs) reg_cnt_addr <= {1'b0, i_axlen} + 1'b1;
     else if ((reg_state == S_ADDR) & ~cnt_addr_done & i_fifo_not_full)
-      reg_cnt_addr <= reg_cnt_addr - {{(PARA_LEN_WD - 1) {1'b0}}, 1'b1};
+      reg_cnt_addr <= reg_cnt_addr - 1'b1;
   end
 
-  assign cnt_addr_done = (reg_cnt_addr == {PARA_LEN_WD{1'b0}});
+  assign cnt_addr_done = (reg_cnt_addr == {(PARA_LEN_WD + 1) {1'b0}});
 
   // ============================================================================
   // Burst Type Register
@@ -141,11 +145,23 @@ module m_vlsi_axfsm #(
   end
 
   // ============================================================================
+  // WRAP Window Mask Register
+  // window = (i_axlen + 1) * PARA_BYTE_COUNT bytes. i_axlen + 1 is a power of two
+  // for a legal WRAP burst, so window - 1 is i_axlen followed by the byte offset ones.
+  // ============================================================================
+  always_ff @(posedge i_clk or negedge i_rst_n) begin
+    if (!i_rst_n) reg_wrap_mask <= {PARA_ADDR_WD{1'b0}};
+    else if (hs) reg_wrap_mask <= (PARA_ADDR_WD'(i_axlen) << $clog2(PARA_BYTE_COUNT)) |
+                                  PARA_ADDR_WD'(PARA_BYTE_COUNT - 1);
+  end
+
+  // ============================================================================
   // Burst Address Calculation
+  // WRAP: the bits inside the window advance, the bits above it are held.
   // ============================================================================
   assign addr_fixed = reg_axaddr;
   assign addr_incr = reg_axaddr + PARA_BYTE_COUNT;
-  assign addr_wrap = (reg_axaddr + PARA_BYTE_COUNT) & ~(PARA_BYTE_COUNT - 1);
+  assign addr_wrap = (reg_axaddr & ~reg_wrap_mask) | (addr_incr & reg_wrap_mask);
 
   assign addr_calc = (reg_axburst == 2'b00) ? addr_fixed :
                      (reg_axburst == 2'b01) ? addr_incr  :
@@ -184,6 +200,6 @@ module m_vlsi_axfsm #(
   assign o_axaddr_out = reg_axaddr;
   assign o_push_fifo  = beat_fire;
   assign o_id         = reg_id;
-  assign o_last       = beat_fire & (reg_cnt_addr == {{(PARA_LEN_WD - 1) {1'b0}}, 1'b1});
+  assign o_last       = beat_fire & (reg_cnt_addr == {{PARA_LEN_WD{1'b0}}, 1'b1});
 
 endmodule : m_vlsi_axfsm

@@ -119,6 +119,14 @@ module m_vlsi_axi4_sram #(
   localparam LPARA_R_ENTRY_WD = PARA_DATA_WD + PARA_ID_WD + 2;     // {id, err, data, last}
   localparam LPARA_B_ENTRY_WD = PARA_ID_WD + 1;                    // {id, err}
 
+  // The bank select uses $clog2(PARA_NUM_BANKS) address bits: a count that is not a power of 2 would
+  // drop the accesses whose select has no bank.
+  generate
+    if (PARA_NUM_BANKS < 1 || (PARA_NUM_BANKS & (PARA_NUM_BANKS - 1)) != 0) begin : g_bad_banks
+      $error("PARA_NUM_BANKS must be a power of 2 (1, 2, 4, ...)");
+    end
+  endgenerate
+
   // Head beats
   logic                    w_wh_valid;
   logic [PARA_ADDR_WD-1:0] w_wh_addr;
