@@ -32,7 +32,7 @@ All verification information is in one file: [sim/docs/verification_report.md](s
 | Mutation test (`run_mutants4.sh`) | 21/21 mutants killed, 4/4 control runs pass |
 | ECC unit tests (`tb_ecc.sv`, `tb_ecc_func.sv`) | 188 600 and 121 192 checks, 0 errors |
 | Code coverage (`run_cov4.sh`, Verilator, without fault / force runs) | line 99.0 %, branch 98.2 %, toggle 95.7 %; after F29-F35 (Verilator 5.055, branches counted as lines): line 98.5 %, toggle 95.7 % |
-| Fault injection, single-bit upsets at 47 sites, dangerous ones detected | level 0: 18/1138 (1.6 %); level 1: 3367/3367; level 2: 3347/3347 (three configurations each) |
+| Fault injection, single-bit upsets at 47 sites, dangerous ones detected | level 0: 18/1138 (1.6 %); level 1: 3367/3367; level 2: 3347/3347 (three configurations each); after F36, 49 sites, level 2: 3360/3360 |
 | Random power-up (6 configurations) | PASS, no false alarm |
 | Latency / throughput | write 3, read 5 cycles, partial write 5 (FAST 4); streams ≈ 1 beat/cycle, partial-write stream 0.333 (FAST 0.5); ECC and safety levels add no cycles |
 
@@ -47,7 +47,7 @@ detection-latency (FTTI) analysis, no real-library STA, single-point single-bit 
 | `rtl/` | 13 SystemVerilog files, 1 header (`m_vlsi_ecc_func.svh`), `filelist.f` (top: `m_vlsi_axi4_sram`) |
 | `verification/` | testbench (`tb_axi_sram4.sv`, modes `rand`/`perf`/`fault`/`safety`/`sfault`/`rstphase`/`spec`), SRAM model, scripts, `results/` |
 | `doc/DESIGN.md` | design description: parameters, RMW, ECC, safety, timing, verification, limits |
-| `doc/BUG_FIX_REPORT.md` | every defect found and fixed (F1–F35) and what was not fixed |
+| `doc/BUG_FIX_REPORT.md` | every defect found and fixed (F1–F36) and what was not fixed |
 | `sim/` | verification report ([sim/docs/verification_report.md](sim/docs/verification_report.md)), plan, integrity hold, evidence |
 
 ## Quick start

@@ -15,7 +15,7 @@ PYTHON=${PYTHON:-$(command -v python)}; command -v cygpath >/dev/null && PYTHON=
 export PATH=$CXX_BIN:/c/Tools/oss-cad-suite/bin:/c/Tools/oss-cad-suite/lib:$PATH:$(dirname "$CXX_BIN")/../usr/bin
 BLD=${TMPDIR:-/tmp}/ax4_cov; mkdir -p "$BLD"; command -v cygpath >/dev/null && BLD=$(cygpath -m "$BLD")
 RTL=$(grep -v '^//\|^+incdir' $IP/rtl/filelist.f | tr -d '\r' | sed "s#^#$IP/rtl/#")
-NSF=1504        # 47 sites x 32 upsets
+NSF=1568        # 49 sites x 32 upsets (sites 47 and 48 exist at level 2 only)
 
 COV="--coverage-line --coverage-toggle"
 build() {  # <dir> <top> <extra sources and defines...>

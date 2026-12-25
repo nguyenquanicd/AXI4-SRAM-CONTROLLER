@@ -2,7 +2,7 @@
 
 Scope: every defect found and corrected while building `AXI_SRAM_4TH` from `AXI_SRAM_3RD`
 (RMW, ECC, ASIL-B/D mechanisms), including defects of the testbench and of the measurement
-flow. IDs F1–F35 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
+flow. IDs F1–F36 are the same as section 10 of [DESIGN.md](DESIGN.md). `AXI_SRAM_3RD` itself was
 not changed (its own findings are in `../../AXI_SRAM_3RD/REVIEW.md`).
 
 > **Correction (2026-12-07).** The first issue of this report (merged in PR #1) stated 155/155 and
@@ -132,8 +132,28 @@ Verification of the fixed RTL (Verilator 5.055, 2026-12-24):
 | Logic depth, yosys proxy, flat, same script before → after | default 15 → 15; FAST 18 → 18; level 2 19 → 20; level 1, 2 banks 21 → 20; level 2, 2 banks 20 → 20 (noise ±2, not STA; the figures of DESIGN.md section 7 were not re-measured) |
 
 Not run: the VCS tests of 2ND, STA, CDC and RDC. The guards of SP-22 are `initial $error`: they report in simulation only, not in
-lint or elaboration. The two flops added by F34 (`reg_dec_use`, `reg_enc_use`) are not in the list of injected sites: an
-upset that keeps one of them at 0 disables its ECC copy compare without an alarm.
+lint or elaboration. The figures of the table above are from before F36.
+
+### F36: the use flags of F34 could fail unseen (2026-12-25)
+
+F34 added `reg_dec_use` and `reg_enc_use` without a check of their own. A flag stuck at 0 switched its ECC copy compare off
+without an alarm, so a later fault of the ECC copy was not reported either (latent fault; no wrong result by itself).
+Each flag now has a complementary copy behind an explicit `VLSIT_CELL_INV`; a difference sets `o_safe_src[7]`
+(`m_vlsi_sram_ctrl.sv`, level 2 only). The flags are injection sites 47 and 48 of `sfault`; an unreported upset of them fails the run.
+
+| Check (Verilator 5.055 unless stated) | Before F36 | After F36 |
+|---|---|---|
+| Upsets of the two flags alone | 600 of 600 not reported (one configuration) | 1798 of 1798 reported (three configurations) |
+| Flag stuck at 0 or 1, both flags (`safety` mode) | no alarm; the first version of the encoder stuck-at-1 test could not show the fault on any RTL | alarm on source bit 7 only, cleared by reset |
+| Copy flop stuck at 1 | no such flop | alarm on source bit 7 only |
+| Dangerous upsets detected, 49 sites, three level 2 configurations | 3360 of 3360 | 3360 of 3360 |
+| Logic depth, yosys proxy, level 2: 1 bank, 2 banks | 20, 20 | 19, 20 |
+| 4-state simulation (yosys `sim`), three configurations | unknown only after reading a word that was never written | same |
+| Lint, `verilator -Wall`, level 2 (three configurations) | – | no new warning |
+| Regression (`run_regress4_vl.sh`) | – | 39 of 39 runs PASS; same handshake trace without ECC and at levels 0, 1, 2 |
+| Mutation test (`run_mutants4_vl.sh`, `m22`, `m23` and `c8` are new) | – | 23 of 23 mutants killed, 8 of 8 controls pass (run in two parts) |
+
+Not repeated after F36: code coverage, the specification-derived campaign, SP-22 and the random power-up runs. No engineer has reviewed F36.
 
 The ASIL labels describe mechanisms and a measured injection result of this RTL. They are not
 an ISO 26262 certification.

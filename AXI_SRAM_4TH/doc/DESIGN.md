@@ -168,7 +168,7 @@ All checkers feed `m_vlsi_safe_mon`, which keeps every source in a sticky regist
 
 The lockstep copies have the same inputs and the same logic as the main copy; any tool that merges identical logic would remove them. The RTL marks the shadow modules `(* keep_hierarchy, dont_touch *)` and the shadow flops `(* keep *)`. **The back-end flow must honour `dont_touch` on these instances** (and a floorplan should place them apart or delay them for common-cause coverage; this RTL does not add a time delay between main and shadow).
 
-**Complement copies use an explicit inverter cell.** The checks of `ph_rd`/`ph_wr` (`m_vlsi_rmw_ctl`), of `reg_m`/`reg_rmw_bad` (`m_vlsi_sram_ctrl`) and the following four checks store the logical complement of a signal in a second flop: the burst UE accumulator (`g_ue_chk` in the top), the `hvalid` flag and the `err` flag of both beat generators (`m_vlsi_axbeat`), and the late `err` bit of the R-FIFO entry (`m_vlsi_fifo`, `g_late`). Written as `~x`, the complement is an inverter that synthesis folds into the flop (inverted-output flop or De Morgan into the cone) and, with identical logic, can even merge with the main flop. Each complement is therefore an instance of `VLSIT_CELL_INV` marked `(* keep_hierarchy = "yes", dont_touch = "true" *)`; its output is the only driver of the copy flop. **The back-end must keep these INV instances** (no removal, no push-through of the inversion into the flop). Each adds one gate level in front of the copy flop; the depth figures of section 7 include it (kept-hierarchy flow).
+**Complement copies use an explicit inverter cell.** The checks of `ph_rd`/`ph_wr` (`m_vlsi_rmw_ctl`), of `reg_m`/`reg_rmw_bad` (`m_vlsi_sram_ctrl`), of the use flags of the ECC copy compares (`reg_dec_use`, `reg_enc_use`, same module) and the following four checks store the logical complement of a signal in a second flop: the burst UE accumulator (`g_ue_chk` in the top), the `hvalid` flag and the `err` flag of both beat generators (`m_vlsi_axbeat`), and the late `err` bit of the R-FIFO entry (`m_vlsi_fifo`, `g_late`). Written as `~x`, the complement is an inverter that synthesis folds into the flop (inverted-output flop or De Morgan into the cone) and, with identical logic, can even merge with the main flop. Each complement is therefore an instance of `VLSIT_CELL_INV` marked `(* keep_hierarchy = "yes", dont_touch = "true" *)`; its output is the only driver of the copy flop. **The back-end must keep these INV instances** (no removal, no push-through of the inversion into the flop). Each adds one gate level in front of the copy flop; the depth figures of section 7 include it (kept-hierarchy flow).
 
 ### 6.3 `o_safe_src` map
 
@@ -181,7 +181,7 @@ The lockstep copies have the same inputs and the same logic as the main copy; an
 | 4 | read-credit invariant violated | ≥ 1 |
 | 5 | arbitration watchdog | ≥ 1 |
 | 6 | control lockstep mismatch | 2 |
-| 7 | ECC encoder/decoder copy mismatch | 2 |
+| 7 | ECC encoder/decoder copy mismatch, or a use flag of these compares differs from its copy | 2 |
 
 ## 7. Timing: logic-depth method and results
 
@@ -216,7 +216,7 @@ The lockstep copies have the same inputs and the same logic as the main copy; an
 
 **64-bit data at levels 1 and 2 is rejected (F18).** The critical path there is `i_sram_rdata` → primary decoder → OR of the code-word UE flags → OR with `reg_ret_err` → R-FIFO late bit (+ INV copy). With the explicit INV cell the kept-hierarchy proxy measured 18 (`GRAN=32`) and 19–20 (`GRAN=8`) over several runs, against 16 in the flat flow: no margin on the budget and no way to confirm it with this proxy. Instead of leaving it unconfirmed, `PARA_SAFETY_LEVEL > 0` now requires `PARA_DATA_WD ≤ 32`. 64-bit data at level 0 stays allowed (flat 17–18).
 
-The duplicated decoder is compared on the corrected data and the sbe/ue classes: the two outputs are XORed and every difference bit is registered before the OR, so the compare path is the decoder plus one XOR. A registered use flag masks the result after the flop (F34), outside this path. Decoder alone with 64-bit code words is 17–18 levels, which is why levels 1 and 2 accept `PARA_ECC_GRAN ≤ 32` only: flat `ltp` for 64-bit data with `GRAN=64` measured 19 (ASIL-B) and 20 (ASIL-D); with `GRAN=32` (two code words) 16–17 flat and 18 in the kept-hierarchy flow. Levels 1 and 2 are therefore limited to 32-bit data and `GRAN ≤ 32` (F8, F18). At level 0 `GRAN=64` is allowed (flat 18).
+The duplicated decoder is compared on the corrected data and the sbe/ue classes: the two outputs are XORed and every difference bit is registered before the OR, so the compare path is the decoder plus one XOR. A registered use flag masks the result after the flop (F34), outside this path; a complementary copy checks each flag (F36). Decoder alone with 64-bit code words is 17–18 levels, which is why levels 1 and 2 accept `PARA_ECC_GRAN ≤ 32` only: flat `ltp` for 64-bit data with `GRAN=64` measured 19 (ASIL-B) and 20 (ASIL-D); with `GRAN=32` (two code words) 16–17 flat and 18 in the kept-hierarchy flow. Levels 1 and 2 are therefore limited to 32-bit data and `GRAN ≤ 32` (F8, F18). At level 0 `GRAN=64` is allowed (flat 18).
 
 Main structural changes that bring the depth down (all functionally verified):
 
@@ -338,11 +338,13 @@ Random power-up (`pu_*` runs of `run_cov4.sh`: every uninitialised flop starts a
 | m20_lockstep_compare_unqualified | KILLED | rand 3 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 |
 | m21_arq0_checker_bits_floating | KILLED | rand 3 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DARQ0 |
 
+The table is the run before F36; `m22`, `m23` and control `c8` were added with F36 (results: bug fix report, F36).
+
 21 of 21 mutants killed. 4 of 4 control runs (unchanged RTL under the targeted fault campaigns) pass, so those kills come from the removed check.
 
 ### 9.4 Fault-injection campaign (`sfault`)
 
-Method: one single-bit upset (a flop or one FIFO storage bit) at one of 47 enumerated sites and a random cycle 3–90 after the start of a concurrent read/write run (random bursts, partial strobes included), applied at the falling edge; up to 32 upsets per site (fewer when a site is not in use in a configuration). *Dangerous* = a wrong response, data, SRAM address or strobe, wrong stored data, or a hang. *Detected* = an alarm (`o_safe_flt`, an `o_safe_src` bit, or `o_safe_ue`) after the injection. *Silent* = dangerous and not detected. An alarm before the injection fails the run (none occurred).
+Method: one single-bit upset (a flop or one FIFO storage bit) at one of 47 enumerated sites (49 at level 2 since F34: the use flags of the ECC copy compares; the table below is the 47-site campaign, the current figures are in section 7 of the bug fix report) and a random cycle 3–90 after the start of a concurrent read/write run (random bursts, partial strobes included), applied at the falling edge; up to 32 upsets per site (fewer when a site is not in use in a configuration). *Dangerous* = a wrong response, data, SRAM address or strobe, wrong stored data, or a hang. *Detected* = an alarm (`o_safe_flt`, an `o_safe_src` bit, or `o_safe_ue`) after the injection. *Silent* = dangerous and not detected. An alarm before the injection fails the run (none occurred).
 
 | Campaign | Injections | Dangerous | Detected | Silent | Detection of dangerous |
 |---|---|---|---|---|---|
@@ -429,6 +431,7 @@ Detailed per-fix account (symptom, root cause, files, evidence) and the list of 
 | F33 | AXI | Unaligned INCR/FIXED bursts, legal in AXI4, returned SLVERR; `AxBURST = 2'b11` was written as WRAP with OKAY | New burst error rule (3.2) | review F-006 |
 | F34 | Safety, level 2, 4-state simulation | The ECC copy compares ran in every cycle, also on data that nobody used: an unknown value stuck in `o_safe_src[7]` | Registered use flags mask the compares (`reg_dec_use`, `reg_enc_use`) | review F-007 |
 | F35 | Lint, 16-bit data without ECC | Strobe slice sized by `PARA_ECC_GRAN` went out of range (`SELRANGE`); no functional error | Slice only with ECC on | review F-013 |
+| F36 | Safety, level 2, latent fault | The use flags of F34 had no check: a flag stuck at 0 switched its ECC copy compare off without an alarm | Complementary copy of each flag (explicit INV), a difference sets `o_safe_src[7]` | `sfault` sites 47 and 48, `safety` checks `USE*`, mutants `m22`, `m23` |
 
 ## 11. Limits and open items
 
@@ -462,7 +465,7 @@ EXPSET=b ./run_spec.sh   # same stimulus, second set of expected values, results
 
 Resource use: run one script at a time. Defaults are 2 compile jobs (`BUILD_JOBS`), 1 regression run and 2 mutants at a time (`JOBS`). Each script deletes its builds, raw coverage data and the logs of passing runs; `KEEP=1` keeps them (needed for `cov_merge.py --gaps`).
 
-For `sfault`, `ROUNDS` is the total number of upsets (1504 = 47 sites × 32); `+SFLO=a +SFHI=b` restrict them to sites a..b.
+For `sfault`, `ROUNDS` is the total number of upsets (1568 = 49 sites × 32; sites 47 and 48 are skipped below level 2); `+SFLO=a +SFHI=b` restrict them to sites a..b.
 
 ECC tests: `iverilog -g2012 -I ../rtl ../rtl/m_vlsi_ecc_achk.sv ../rtl/m_vlsi_ecc_enc.sv ../rtl/m_vlsi_ecc_dec.sv tb_ecc.sv -o ecc.vvp && vvp ecc.vvp` (encoder / decoder behaviour) and `iverilog -g2012 -I ../rtl tb_ecc_func.sv -o eccf.vvp && vvp eccf.vvp` (properties of the code matrix).
 Lint: `verilator_bin --lint-only -Wall -f rtl/filelist.f --top-module m_vlsi_axi4_sram -GPARA_ECC_EN=1 -GPARA_SAFETY_LEVEL=2` (remaining warnings: unused signals of disabled options and `PINCONNECTEMPTY` on the unused `o_count`/`o_full` outputs; run with `-Wno-UNUSEDSIGNAL` to see only the latter). The unit test takes about 8 minutes.

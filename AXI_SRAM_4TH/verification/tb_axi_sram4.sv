@@ -810,7 +810,7 @@ module tb_axi_sram;
   // random site and time. dangerous = the scoreboard saw a wrong response/data/address or the run hung;
   // detected = o_safe_flt (or any source bit) was set. Reported per site.
   // ---------------------------------------------------------------------------------------------
-  localparam int NSITE = 47;
+  localparam int NSITE = 49;                // sites 47 and 48 exist at level 2 with ECC only
   string site_name [0:NSITE-1];
   int s_n [0:NSITE-1]; int s_dang [0:NSITE-1]; int s_det_dang [0:NSITE-1]; int s_det_ben [0:NSITE-1]; int s_ben_und [0:NSITE-1];
   logic [127:0] ftmp; int fbit;
@@ -834,12 +834,26 @@ module tb_axi_sram;
   // the countdown also runs on the falling edge: the task writes inj_cnt on rising edges
   always @(negedge clk) if (inj_cnt > 0) begin inj_cnt = inj_cnt - 1; if (inj_cnt == 0) inject_live(inj_site); end
 
+  // use flags of the ECC copy compares (F34): flops of the level-2 generate branches, reached from a guarded process
+  event ev_flip_dec_use, ev_flip_enc_use;
+  logic dec_use_v, enc_use_v;
+  generate if (`ASIL >= 2 && ECC != 0) begin : g_flip_use
+    assign dec_use_v = u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use;
+    assign enc_use_v = u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use;
+    always @(ev_flip_dec_use) u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use = ~u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use;
+    always @(ev_flip_enc_use) u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use = ~u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use;
+  end else begin : g_no_flip_use
+    assign dec_use_v = 1'b0; assign enc_use_v = 1'b0;
+  end endgenerate
+
   // registers that are only used in particular cycles are hit in such a cycle
   function automatic bit site_live(input int site);
     case (site)
       29, 46:     site_live = (u_dut.w_rmw_wr_now === 1'b1);
       31, 45:     site_live = (u_dut.u_sram_ctrl.reg_rd_pending === 1'b1) || (u_dut.w_ph_rd === 1'b1);
       32, 33, 44: site_live = (u_dut.u_sram_ctrl.reg_rd_pending === 1'b1);
+      47:         site_live = (dec_use_v === 1'b1);
+      48:         site_live = (enc_use_v === 1'b1);
       default:    site_live = 1'b1;
     endcase
   endfunction
@@ -923,6 +937,8 @@ module tb_axi_sram;
         44: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_err)
         45: `FLIPBIT(u_dut.u_sram_ctrl.reg_ret_bank)
         46: -> ev_flip_bad;
+        47: -> ev_flip_dec_use;
+        48: -> ev_flip_enc_use;
         default: ;
       endcase
     end
@@ -941,11 +957,13 @@ module tb_axi_sram;
       site_name[36]="bfifo.rd_ptr"; site_name[37]="bfifo.empty"; site_name[38]="arq.wr_ptr"; site_name[39]="arq.empty";
       site_name[40]="arq.full"; site_name[41]="rfifo.full"; site_name[42]="axw.err"; site_name[43]="axr.err";
       site_name[44]="ret_err"; site_name[45]="ret_bank"; site_name[46]="rmw_bad";
+      site_name[47]="dec_use"; site_name[48]="enc_use";
       for (int i = 0; i < NSITE; i++) begin s_n[i] = 0; s_dang[i] = 0; s_det_dang[i] = 0; s_det_ben[i] = 0; s_ben_und[i] = 0; end
     end
   endtask
 
   int sf_silent = 0;
+  int sf_use_und = 0;                       // upsets of the use flags (sites 47, 48) without an alarm
   task automatic sfault_all(input int ncases);
     logic [AW-1:0] a; logic [LW-1:0] len; logic [2:0] sz; logic [1:0] bt; int n; int site, dly, e0;
     int tot, dang, ddet, silent, lo, hi;
@@ -958,6 +976,7 @@ module tb_axi_sram;
       for (int c = 0; c < ncases; c++) begin
         site = lo + c % (hi - lo + 1);
         if ((`ARQ == 0) && (site == 3 || site == 9 || (site >= 38 && site <= 40))) continue;
+        if ((`ASIL < 2 || ECC == 0) && site >= 47) continue;
         max_gap = urand(0, 2); gap_pct_aw = urand(0, 30); gap_pct_w = urand(0, 30); gap_pct_ar = urand(0, 30);
         rdy_pct_b = urand(60, 100); rdy_pct_r = urand(60, 100);
         hung = 0; injected = 0; do_reset(); clear_tables(); e0 = errors;
@@ -994,7 +1013,8 @@ module tb_axi_sram;
       $display("  TOTAL injections=%0d dangerous=%0d detected_dangerous=%0d silent=%0d  detection coverage of dangerous = %0.1f %%", tot, dang, ddet, silent, dang ? 100.0*ddet/dang : 100.0);
       $display("  cases with an alarm before the injection: %0d", sf_early);
       sfault_en = 0; to_lim = 60000;
-      sf_silent = silent;
+      sf_silent = silent; sf_use_und = s_ben_und[47] + s_ben_und[48];
+      if (sf_use_und != 0) $display("  UNREPORTED upsets of the use flags: %0d", sf_use_und);
     end
   endtask
 
@@ -1008,7 +1028,7 @@ module tb_axi_sram;
           else $display("  check %-28s ok (src=%b)", id, safe_src); end
   endtask
 
-  event ev_wdog, ev_wdog_done, ev_dupe, ev_dupe_done, ev_dupd, ev_dupd_done;
+  event ev_wdog, ev_wdog_done, ev_dupe, ev_dupe_done, ev_dupd, ev_dupd_done, ev_lat, ev_lat_done;
 
   task automatic start_traffic(input bit reads);
     logic [AW-1:0] a; logic [LW-1:0] len; logic [2:0] sz; logic [1:0] bt;
@@ -1079,13 +1099,66 @@ module tb_axi_sram;
       expect_t("DUPD-5 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
       -> ev_dupd_done;
     end
+    // F36: a use flag of F34 that is stuck would switch its copy compare off; the complementary copy reports the
+    // stuck flag (both values) and a stuck copy, through source bit 7 only.
+    always @(ev_lat) begin
+      start_traffic(0);
+      expect_t("USEE0-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use = 1'b0;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use;
+      expect_t("USEE0-2 flag stuck at 0", safe_src === 8'h80 && safe_flt === 1'b1);
+      do_reset();
+      expect_t("USEE0-3 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      do_reset(); repeat (20) @(posedge clk);              // no traffic: the flag must be 0
+      expect_t("USEE1-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use = 1'b1;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use;
+      expect_t("USEE1-2 flag stuck at 1", safe_src === 8'h80 && safe_flt === 1'b1);
+      do_reset();
+      expect_t("USEE1-3 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      start_traffic(0);
+      expect_t("USEEN-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use_n = 1'b1;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_enc.g_dup.reg_enc_use_n;
+      expect_t("USEEN-2 copy stuck at 1", safe_src === 8'h80 && safe_flt === 1'b1);
+      do_reset();
+      expect_t("USEEN-3 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      start_traffic(1);
+      expect_t("USED0-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use = 1'b0;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use;
+      expect_t("USED0-2 flag stuck at 0", safe_src === 8'h80 && safe_flt === 1'b1);
+      do_reset();
+      expect_t("USED0-3 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      do_reset(); repeat (20) @(posedge clk);              // no traffic: the flag must be 0
+      expect_t("USED1-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use = 1'b1;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use;
+      expect_t("USED1-2 flag stuck at 1", safe_src === 8'h80 && safe_flt === 1'b1);
+      do_reset();
+      expect_t("USED1-3 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      start_traffic(1);
+      expect_t("USEDN-1 quiet before", safe_src === 8'h00);
+      @(negedge clk); force u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use_n = 1'b1;
+      repeat (40) @(negedge clk);
+      release u_dut.u_sram_ctrl.g_dec.g_dup.reg_dec_use_n;
+      expect_t("USEDN-2 copy stuck at 1", safe_src === 8'h80 && safe_flt === 1'b1);
+      do_reset();
+      expect_t("USEDN-3 cleared by reset", safe_src === 8'h00 && safe_flt === 1'b0);
+      -> ev_lat_done;
+    end
   end endgenerate
 
   task automatic safety_directed;
     begin
       sfault_en = 1;       // alarms are expected here
       if (`ASIL >= 1) begin -> ev_wdog; @(ev_wdog_done); end
-      if (`ASIL >= 2 && ECC != 0) begin -> ev_dupe; @(ev_dupe_done); -> ev_dupd; @(ev_dupd_done); end
+      if (`ASIL >= 2 && ECC != 0) begin -> ev_dupe; @(ev_dupe_done); -> ev_dupd; @(ev_dupd_done); -> ev_lat; @(ev_lat_done); end
       sfault_en = 0; aw_en = 0; w_en = 0; ar_en = 0;
     end
   endtask
@@ -1203,7 +1276,7 @@ module tb_axi_sram;
     else rand_all(rounds);
     // pass rule of the campaign: no dangerous upset without an alarm at a safety level (level 0 only measures),
     // and no alarm before an upset was applied (any level)
-    if (mode == "sfault") errors = ((`ASIL >= 1) ? sf_silent : 0) + sf_early;
+    if (mode == "sfault") errors = ((`ASIL >= 1) ? sf_silent : 0) + sf_early + sf_use_und;
     $display("STAT bursts=%0d strobe_patterns=%0d port_violations=%0d", n_bursts_tot, $countones(strb_seen), port_viol);
     if (x_flt_cycles != 0) $display("OBS o_safe_flt unknown (X) in %0d cycles", x_flt_cycles);
     $display("TB %s  mode=%s NB=%0d FD=%0d BWE=%0d RMWF=%0d ECC=%0d GRAN=%0d  checks=%0d errors=%0d rmw=%0d ce=%0d ue=%0d", (errors == 0) ? "PASS" : "FAIL", mode, NB, `FD, BWE, RMWF, ECC, GRAN, checks, errors, rmw_cnt, ce_cnt, ue_cnt);
