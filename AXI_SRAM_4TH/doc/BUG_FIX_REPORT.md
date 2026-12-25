@@ -152,8 +152,15 @@ Each flag now has a complementary copy behind an explicit `VLSIT_CELL_INV`; a di
 | Lint, `verilator -Wall`, level 2 (three configurations) | – | no new warning |
 | Regression (`run_regress4_vl.sh`) | – | 39 of 39 runs PASS; same handshake trace without ECC and at levels 0, 1, 2 |
 | Mutation test (`run_mutants4_vl.sh`, `m22`, `m23` and `c8` are new) | – | 23 of 23 mutants killed, 8 of 8 controls pass (run in two parts) |
+| Fault injection at levels 0 and 1, dangerous upsets detected | level 0: 19 of 1141; level 1: 3379 of 3379 | same |
+| SP-22, illegal safety configurations (`run_sp22_vl.sh`) | 8 of 8 as expected | 8 of 8 as expected |
+| Random power-up | 6 of 6 configurations PASS | 6 of 6 configurations PASS, no false alarm |
+| Specification-derived campaign (built with `-Wno-USEBEFOREDECL`) | 26 of 26 configurations, 243 item checks PASS, 0 FAIL, 92 not applicable | same |
+| Code coverage without fault / force runs (41 of 41 runs PASS) | line 191 of 194 (98.5 %), toggle 8581 of 8962 (95.7 %) | line 191 of 194 (98.5 %), toggle 8605 of 8974 (95.9 %) |
+| Code coverage, all runs | 100 %, 97.9 % | 100 %, 97.9 % |
 
-Not repeated after F36: code coverage, the specification-derived campaign, SP-22 and the random power-up runs. No engineer has reviewed F36.
+The three missing lines are again the watchdog time-out in `m_vlsi_safe_mon.sv`, which only the `safety` runs reach. In the runs without
+faults the compare net `w_dup_err` now toggles, but the sticky bit `o_safe_src[7]` is never set. No engineer has reviewed F36.
 
 The ASIL labels describe mechanisms and a measured injection result of this RTL. They are not
 an ISO 26262 certification.

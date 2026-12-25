@@ -31,7 +31,7 @@ All verification information is in one file: [sim/docs/verification_report.md](s
 | Regression (`run_regress4.sh`, Icarus) | 39/39 PASS, plus identical handshake trace without ECC and at levels 0/1/2 |
 | Mutation test (`run_mutants4.sh`) | 21/21 mutants killed, 4/4 control runs pass |
 | ECC unit tests (`tb_ecc.sv`, `tb_ecc_func.sv`) | 188 600 and 121 192 checks, 0 errors |
-| Code coverage (`run_cov4.sh`, Verilator, without fault / force runs) | line 99.0 %, branch 98.2 %, toggle 95.7 %; after F29-F35 (Verilator 5.055, branches counted as lines): line 98.5 %, toggle 95.7 % |
+| Code coverage (`run_cov4.sh`, Verilator, without fault / force runs) | line 99.0 %, branch 98.2 %, toggle 95.7 %; after F29-F35 (Verilator 5.055, branches counted as lines): line 98.5 %, toggle 95.7 %; after F36: line 98.5 %, toggle 95.9 % |
 | Fault injection, single-bit upsets at 47 sites, dangerous ones detected | level 0: 18/1138 (1.6 %); level 1: 3367/3367; level 2: 3347/3347 (three configurations each); after F36, 49 sites, level 2: 3360/3360 |
 | Random power-up (6 configurations) | PASS, no false alarm |
 | Latency / throughput | write 3, read 5 cycles, partial write 5 (FAST 4); streams ≈ 1 beat/cycle, partial-write stream 0.333 (FAST 0.5); ECC and safety levels add no cycles |
