@@ -93,7 +93,7 @@ proxy is noisy (±2 levels), so these are not STA results.
 Campaign on the corrected RTL: level 1 3367 of 3367 and level 2 3347 of 3347 dangerous upsets
 detected (47 sites, three configurations each); level 0 18 of 1138. The same testbench on the PR #1
 RTL reports 160 (level 1) and 147 (level 2) silent upsets. Single-point, single-bit upsets only; no
-SPFM/LFM/PMHF value, no detection-latency (FTTI) analysis. Not reviewed by an engineer.
+SPFM/LFM/PMHF value, no detection-latency (FTTI) analysis. The repository owner reviewed the verification on 2026-12-26.
 
 ## 7. Defects of the implementation review (2026-12-24)
 
@@ -160,7 +160,7 @@ Each flag now has a complementary copy behind an explicit `VLSIT_CELL_INV`; a di
 | Code coverage, all runs | 100 %, 97.9 % | 100 %, 97.9 % |
 
 The three missing lines are again the watchdog time-out in `m_vlsi_safe_mon.sv`, which only the `safety` runs reach. In the runs without
-faults the compare net `w_dup_err` now toggles, but the sticky bit `o_safe_src[7]` is never set. No engineer has reviewed F36.
+faults the compare net `w_dup_err` now toggles, but the sticky bit `o_safe_src[7]` is never set. The repository owner reviewed the verification on 2026-12-26.
 
 The ASIL labels describe mechanisms and a measured injection result of this RTL. They are not
 an ISO 26262 certification.

@@ -242,7 +242,7 @@ Throughput and latency: section 4. The safety levels add no cycles: every latenc
 
 This section is an overview. **The single verification report, with every campaign and result, is [../sim/docs/verification_report.md](../sim/docs/verification_report.md).**
 
-> **Correction (2026-12-07).** The fault-injection figures first published for this IP (`155/155`, `148/148`, "silent 0" at levels 1 and 2) were **false**: three testbench defects hid failures (F21–F23), and the RTL then had five unprotected registers (F19) and two unprotected phase flags (F20). The figures below replace them. The old logs (`results/sfault_final_*.log`) are kept as history and must not be used. Record: [../sim/INTEGRITY_HOLD.md](../sim/INTEGRITY_HOLD.md). The new figures have not been reviewed by an engineer.
+> **Correction (2026-12-07).** The fault-injection figures first published for this IP (`155/155`, `148/148`, "silent 0" at levels 1 and 2) were **false**: three testbench defects hid failures (F21–F23), and the RTL then had five unprotected registers (F19) and two unprotected phase flags (F20). The figures below replace them. The old logs (`results/sfault_final_*.log`) are kept as history and must not be used. Record: [../sim/INTEGRITY_HOLD.md](../sim/INTEGRITY_HOLD.md). The repository owner reviewed the verification and lifted the hold on 2026-12-26.
 
 Tools: Icarus Verilog 14 devel (regression, mutants), Verilator 5.053 devel (coverage, fault campaigns, random power-up, lint), yosys (proxy figures). **Not run:** a commercial simulator (VCS/Questa), UVM/VIP, gate-level or post-layout simulation, STA, CDC/RDC tools (one clock, one reset), formal equivalence against 3RD. Full account: [../sim/docs/verification_report.md](../sim/docs/verification_report.md).
 
@@ -384,7 +384,7 @@ The one line and two branches missed without forcing are the watchdog time-out i
 A second agent, which read only a behaviour extract of sections 2 to 6 of this document, wrote 24 obligations and the expected alarm source of each fault class ([../sim/docs/00_plan/spec_testplan.md](../sim/docs/00_plan/spec_testplan.md), `verification/spec_expected.svh`, included unchanged). The stimulus and the binding to internal state were coded by the author who knows the RTL. 26 build configurations.
 
 * **All 24 obligations PASS**, including the random-traffic runs (23 of 23, 6591 to 6890 bursts each).
-* SP-13 and SP-17 first **failed** at level 2: an upset of the beat counter on the last beat was not reported by lockstep (fixed, F28), and 5 of 180 upsets of the shadow arbiter toggle that was never used again were not reported (now counted as not exercised; no engineer has reviewed this).
+* SP-13 and SP-17 first **failed** at level 2: an upset of the beat counter on the last beat was not reported by lockstep (fixed, F28), and 5 of 180 upsets of the shadow arbiter toggle that was never used again were not reported (now counted as not exercised).
 * A second agent that read sections 2 to 6 verbatim wrote a second set of expected values (`verification/spec_expected_b.svh`, `EXPSET=b`). Same stimulus, identical result. Its test plan was not used for stimulus.
 * No upset of this campaign gave a wrong result without an alarm.
 
@@ -446,7 +446,7 @@ Detailed per-fix account (symptom, root cause, files, evidence) and the list of 
 9. Not exercised at system level: `PARA_DATA_WD` other than 32 and 64 (64-bit data is allowed at level 0 only), `NB>4`, `PARA_FIFO_DEPTH=2` at level 1, `PARA_SRAM_IDX_WD` other than 10 (the unit test covers other D/A pairs).
 10. `AXI_SRAM_3RD/verification/run_regress.sh` was re-run unchanged on 2026-12-05: 16 `rand` runs and the `perf` run PASS (before the changes of 2026-12-24). It does not cover the 4TH options; use `verification/run_regress4.sh` for those.
 11. At level 2 in a 4-state simulator `o_safe_src[7]` (and `o_safe_flt`) become unknown, and stay unknown until reset, when a word that was never written is read. Before F34 this also happened without any access. Initialise the SRAM first (section 5). F34 was checked with a 4-state simulation (yosys `sim`) and with 2-state random power-up runs.
-12. Safety verdict: the results of section 9 have not been reviewed by an engineer, and the integrity hold of `../sim/INTEGRITY_HOLD.md` stays open until they are.
+12. Safety verdict: the repository owner reviewed the verification and lifted the integrity hold on 2026-12-26 (`../sim/INTEGRITY_HOLD.md`). This is not a sign-off: STA, CDC / RDC and gate-level checks have not been run.
 
 ## 12. How to run
 

@@ -2,7 +2,9 @@
 
 AXI4-to-SRAM bridge with optional read-modify-write (RMW), SEC-DED ECC with address, and ASIL-B / ASIL-D style safety mechanisms.
 
-**AI-generated (Claude). Not reviewed by an engineer. No gate is signed. This is not an ISO 26262 certification.** Date 2026-12-08.
+**AI-generated (Claude). No gate is signed. This is not an ISO 26262 certification.** Date 2026-12-08.
+
+**Update 2026-12-26:** the repository owner reviewed the verification and lifted the integrity hold ([record](../INTEGRITY_HOLD.md)). Only the status lines were updated; the results below are those of 2026-12-08. For F29 to F36 and the newest results, see [BUG_FIX_REPORT.md](../../doc/BUG_FIX_REPORT.md).
 
 This is the single verification report of this IP. It holds every verification activity and result from the first release to now. Other documents repeat parts of it; this file is the one to read.
 
@@ -10,7 +12,7 @@ This is the single verification report of this IP. It holds every verification a
 
 | Hạng mục | Trạng thái |
 |---|---|
-| Kết luận | **Chưa sign-off** (`INTEGRITY_HOLD`): chưa kỹ sư nào review |
+| Kết luận | **Chưa sign-off**. `INTEGRITY_HOLD` đã được gỡ ngày 2026-12-26 sau khi chủ repository review |
 | Test | Mọi run trên RTL hiện tại đều PASS; không còn obligation nào FAIL |
 | Coverage (không tính run bơm lỗi) | line 99.0 %, branch 98.2 %, toggle 95.7 %; **chưa đo functional coverage** |
 | Fault injection | Level 1 và 2: không có lỗi nguy hiểm nào bị bỏ sót tại 47 vị trí chọn tay (không phải mọi flop) |
@@ -26,7 +28,7 @@ This is the single verification report of this IP. It holds every verification a
 
 | Verdict | Result | Section |
 |---|---|---|
-| Overall status | **Open: INTEGRITY_HOLD.** Not signed off | 4.7, 13 |
+| Overall status | Integrity hold lifted on 2026-12-26. **Not signed off** | 4.7, 13 |
 | Regression, Icarus | 39 / 39 runs PASS; handshake trace identical without ECC and at levels 0, 1, 2 | 4.1 |
 | Coverage campaign, Verilator | 47 / 47 runs PASS | 4.1 |
 | Specification-derived plan | 24 / 24 obligations PASS with both sets of expected values; some with narrower stimulus than planned | 4.0.1, 4.0.2 |
@@ -37,7 +39,7 @@ This is the single verification report of this IP. It holds every verification a
 | Functional and assertion coverage | not measured; no SystemVerilog assertions are used | 5 |
 | Testcase quality | 4 test groups with demonstrated defect detection, 5 without; none reviewed | 4.6 |
 | Priority-test waveforms | 0 of 10 | 4.6 |
-| Engineer reviews | 0 | 4.5, 4.6 |
+| Reviews | 1, by the repository owner (2026-12-26) | 4.5, 4.6 |
 | False-PASS integrity incidents | 1 | 4.7 |
 | Open test failures | 0 | 4.3 |
 | Bugs | F1 to F28 found and addressed (F18 by restricting the configuration); open limitations in 13 | 11 |
@@ -129,7 +131,7 @@ Only the rules that decide the verdict are listed; the others were **not assesse
 | R-277 resource budget | not run | 3 GB free-disk guard in the Verilator runners only |
 | R-281, R-286 testcase header and five checks | not assessed | |
 | R-283, R-284 waveforms and engineer review | not run | |
-| R-285 false-PASS response | open | claims retracted and reruns done; engineer review missing |
+| R-285 false-PASS response | closed | claims retracted, reruns done, owner review done; hold lifted on 2026-12-26 |
 
 ## 4. Test results
 
@@ -404,7 +406,7 @@ No test is quarantined and no obligation fails on the current RTL. SP-13 and SP-
 | SP-17 `SHADOW_HEAD` | 30 of 920 upsets of the **shadow** beat counter on the last beat raised no alarm | none (the shadow drives no function) | same | 0 of 920 missed |
 | SP-17 `SHADOW_CTRL` | 5 of 180 upsets of the shadow arbiter toggle raised no alarm; no cycle with competing requests followed | none | testbench: counted as never used, no RTL change (19.3) | 5 of 180 not exercised |
 
-The third row rests on the sentence of the plan that an injection into state never used again is "NOT EXERCISED", not PASS. The classification was added after the result was known. Both resolutions were proposed by the author and asked for by the user on 2026-12-08; no engineer has reviewed them. The expected values were not changed.
+The third row rests on the sentence of the plan that an injection into state never used again is "NOT EXERCISED", not PASS. The classification was added after the result was known. Both resolutions were proposed by the author and asked for by the user on 2026-12-08. The expected values were not changed.
 
 ### 4.4 Failure analysis (every failure seen)
 
@@ -428,7 +430,9 @@ Failures that led to a numbered fix are in section 11. These are the observation
 
 ### 4.5 Review and feedback log
 
-Empty: no reviewer.
+| Date | Reviewer | Scope | Result |
+|---|---|---|---|
+| 2026-12-26 | Repository owner | The verification | Reviewed; integrity hold lifted. No separate review minutes |
 
 ### 4.6 Testcase quality, priority waveforms, engineer review
 
@@ -460,7 +464,7 @@ Empty: no reviewer.
 | Preserved evidence | `results/sfault_final_*.log` (original, invalid); `sim/runs/diag_20261207/`; `sim/runs/qual_20261207/` |
 | Corrective action | testbench repaired, RTL fixed, every campaign repeated |
 | Diagnosis on the PR #1 RTL | injection between edges, 288 upsets per run, seeds 31 to 35: 6 to 10 silent per run, all in `ret_id` and `ret_last`. The race of cause (3) was still present then, so these are lower bounds |
-| Disposition | **Open.** Engineer review missing, reviewer not assigned. Record: `sim/INTEGRITY_HOLD.md` |
+| Disposition | **Closed on 2026-12-26.** Reviewed by the repository owner, who lifted the hold. Record: `sim/INTEGRITY_HOLD.md` |
 
 ## 5. Coverage and mutation
 
@@ -629,7 +633,8 @@ All code, documents and analysis: Claude (Sonnet 5.5).
 
 | Item | Blocking sign-off |
 |---|---|
-| Engineer review of the incident, of all results, of F28 and of the never-used classification (R-285, R-244, R-284) | yes |
+| Review of the verification (R-285) | no: done by the repository owner on 2026-12-26 |
+| Review of testcases and waveforms (R-284); no waveforms were produced | yes |
 | Approval of the testbench changes of 19.3 and of the gates | yes |
 | Obligations marked partly (4.0.3) and stimulus gaps (4.0.2) | yes |
 | STA, CDC / RDC, gate level | yes |
@@ -638,7 +643,7 @@ All code, documents and analysis: Claude (Sonnet 5.5).
 
 ### 13.3 Sign-off
 
-None. Not eligible while the integrity hold is open.
+None. The integrity hold was lifted on 2026-12-26; the other items of 13.2 still block a sign-off.
 
 ### 13.4 Specification questions for the engineer
 
@@ -718,7 +723,7 @@ Reference values come from the scoreboard memory, from the code-matrix propertie
 * The RTL before F28 fails SP-13 and SP-17 under the specification campaign, with both sets of expected values.
 * Mutants m15 to m21 remove or disconnect each later check, qualification or tie-off; all are killed and the controls pass.
 * Every alarm trial of the specification campaign first runs the same traffic without the upset and requires no alarm.
-* Limit: the same author wrote the RTL fixes and the testbench; the closure and evidence scripts of the method were not run; no engineer has looked.
+* Limit: the same author wrote the RTL fixes and the testbench; the closure and evidence scripts of the method were not run.
 
 ## 17. Replay
 

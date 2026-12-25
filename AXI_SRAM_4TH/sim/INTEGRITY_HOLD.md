@@ -1,6 +1,10 @@
 # INTEGRITY_HOLD - AXI_SRAM_4TH fault-injection results (2026-12-07)
 
-AI-generated record. Not reviewed by an engineer.
+**Status: LIFTED on 2026-12-26** by decision of the repository owner, after the owner's review of the
+verification. See "Hold lifted" at the end. The sections in between are kept as written at their dates, so
+statements there that the hold stays are history.
+
+AI-generated record.
 
 ## The earlier claim was false
 "Level 1: 155/155 and level 2: 155/155, 148/148 dangerous injections detected, silent 0" is wrong.
@@ -60,3 +64,18 @@ campaign also found F27 (safety outputs undriven without the AR queue), now fixe
 The beat counter was added to the lockstep compare and the campaign repeated with two sets of expected
 values: 24 of 24 obligations pass. 5 upsets of a shadow flop never used again are counted as not exercised,
 a classification added after the failure. **The hold stays**: no engineer has reviewed the work.
+
+## Hold lifted (2026-12-26)
+| Condition of R-285 | State |
+|---|---|
+| Fresh reruns | Done, last on the RTL with F36 on 2026-12-25 and 2026-12-26 (`../doc/BUG_FIX_REPORT.md`, section F36) |
+| Review | Done: the repository owner stated on 2026-12-26 that they reviewed the verification |
+| Decision | The repository owner lifted the hold on 2026-12-26 |
+
+The repository holds no separate review minutes; this entry records the owner's statement.
+
+Lifting the hold does not change these points:
+- The figures of PR #1 (155/155 and 148/148) remain false and must not be used.
+- Fault injection covers hand-picked sites, not every flop.
+- It is not a sign-off and not an ISO 26262 certification. The items that still block a sign-off are in
+  `docs/verification_report.md`, section 13.2.

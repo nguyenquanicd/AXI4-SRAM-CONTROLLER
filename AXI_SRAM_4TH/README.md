@@ -103,9 +103,9 @@ AXI_SRAM_4TH/
 
 ## 6. Verification status / Trạng thái kiểm tra
 
-**EN:** The results below are for the current RTL, which includes fix F36, and were measured on 2026-12-25 and 2026-12-26. The repository owner reviewed the verification on 2026-12-26. The [integrity hold record](sim/INTEGRITY_HOLD.md) has not been updated since that review. Fault-injection figures published before 2026-12-07 were false and are explained there.
+**EN:** The results below are for the current RTL, which includes fix F36, and were measured on 2026-12-25 and 2026-12-26. The repository owner reviewed the verification on 2026-12-26. The integrity hold was lifted on the same day. Fault-injection figures published before 2026-12-07 were false and are explained in the [hold record](sim/INTEGRITY_HOLD.md).
 
-**VI:** Các kết quả dưới đây là của RTL hiện tại, đã gồm bản sửa F36, đo ngày 2026-12-25 và 2026-12-26. Chủ repository đã review phần kiểm tra ngày 2026-12-26. [Hồ sơ integrity hold](sim/INTEGRITY_HOLD.md) chưa được cập nhật sau lần review đó. Các số liệu tiêm lỗi công bố trước ngày 2026-12-07 là sai và được giải thích trong hồ sơ này.
+**VI:** Các kết quả dưới đây là của RTL hiện tại, đã gồm bản sửa F36, đo ngày 2026-12-25 và 2026-12-26. Chủ repository đã review phần kiểm tra ngày 2026-12-26. Integrity hold đã được gỡ cùng ngày. Các số liệu tiêm lỗi công bố trước ngày 2026-12-07 là sai và được giải thích trong [hồ sơ hold](sim/INTEGRITY_HOLD.md).
 
 ### 6.1 Verification tools / Công cụ kiểm tra
 
@@ -174,7 +174,7 @@ Test specification / Đặc tả kiểm tra: [verification plan](sim/docs/00_pla
 | [verification_report.md](sim/docs/verification_report.md) | Full verification report of 2026-12-08; does not include F29 to F36 |
 | [verification_plan.md](sim/docs/00_plan/verification_plan.md) | Verification plan |
 | [spec_testplan.md](sim/docs/00_plan/spec_testplan.md) | Test plan derived from the behaviour specification |
-| [INTEGRITY_HOLD.md](sim/INTEGRITY_HOLD.md) | Record of the false fault-injection figures and the open hold |
+| [INTEGRITY_HOLD.md](sim/INTEGRITY_HOLD.md) | Record of the false fault-injection figures and of the hold, lifted on 2026-12-26 |
 | [REVIEW.md](../AXI_SRAM_3RD/REVIEW.md) | Review and description of the baseline AXI_SRAM_3RD |
 | License / Giấy phép | Not available / Chưa có: the repository holds no license file |
 | External standard / Chuẩn ngoài | AMBA AXI4 (Arm) |
