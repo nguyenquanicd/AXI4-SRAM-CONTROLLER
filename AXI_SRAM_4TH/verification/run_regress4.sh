@@ -28,7 +28,7 @@ perf_b0     perf  1 21 -DBWE=0 -DRMWF=0 -DECC=0
 perf_b0f    perf  1 22 -DBWE=0 -DRMWF=1 -DECC=0
 safety_a1   safety 1 41 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=1
 safety_a2   safety 1 42 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2
-sfi_a2      sfault 376 31 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2
+sfi_a2      sfault 392 31 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2
 rp_qm       rstphase 4 61 -DBWE=0 -DECC=0
 rp_fast     rstphase 4 63 -DBWE=0 -DRMWF=1 -DECC=0
 rp_a2       rstphase 4 62 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2
@@ -36,7 +36,7 @@ nb4_a2      rand 8 64 -DBWE=0 -DECC=1 -DGRAN=32 -DNB=4 -DASIL=2
 fd4_a1      rand 8 65 -DBWE=0 -DECC=1 -DGRAN=32 -DFD=4 -DASIL=1
 arq0_a0     rand 8 66 -DBWE=0 -DECC=0 -DARQ0
 arq0_a2     rand 8 67 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DARQ0
-sfi_arq0    sfault 376 68 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DARQ0
+sfi_arq0    sfault 392 68 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DARQ0
 safety_t17  safety 1 69 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DTMO=17
 safety_t200 safety 1 70 -DBWE=0 -DECC=1 -DGRAN=32 -DASIL=2 -DTMO=200
 CFG

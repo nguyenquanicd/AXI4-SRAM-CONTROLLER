@@ -59,12 +59,17 @@ wait
 # without the tie-off the safety monitor sees floating bits when there is no AR queue
 gate; ( mut m21_arq0_checker_bits_floating m_vlsi_axi4_sram.sv "assign w_perr_f[3] = 1'b0;" "" rand 3 21 $ED -DARQ0 ) &
 wait
+# without its complementary copy a use flag of the ECC copy compares can be upset or stuck without an alarm (F36)
+gate; ( SF="+SFLO=47 +SFHI=47"; mut m22_dec_use_copy_removed m_vlsi_sram_ctrl.sv " | ~(reg_dec_use ^ reg_dec_use_n)" "" sfault 24 22 $ED ) &
+gate; ( SF="+SFLO=48 +SFHI=48"; mut m23_enc_use_copy_removed m_vlsi_sram_ctrl.sv " | ~(reg_enc_use ^ reg_enc_use_n)" "" sfault 24 23 $ED ) &
+wait
 # controls: the unchanged RTL (a replacement by the same text) must pass every targeted campaign used above
 K="assign w_rmw_mm = i_rmw_wr_now & ("
 gate; ( SF="+SFLO=32 +SFHI=33"; mut c1_control_tag_sites m_vlsi_sram_ctrl.sv "$K" "$K" sfault 32 15 $E2 ) &
 gate; ( SF="+SFLO=46 +SFHI=46"; mut c2_control_rmw_bad_site m_vlsi_sram_ctrl.sv "$K" "$K" sfault 24 16 $E2 ) &
 gate; ( SF="+SFLO=45 +SFHI=45"; mut c3_control_bank_site m_vlsi_sram_ctrl.sv "$K" "$K" sfault 80 17 $EN ) &
 gate; ( SF="+SFLO=25 +SFHI=26"; mut c4_control_phase_sites m_vlsi_sram_ctrl.sv "$K" "$K" sfault 48 19 $E2 ) &
+gate; ( SF="+SFLO=47 +SFHI=48"; mut c8_control_use_flag_sites m_vlsi_sram_ctrl.sv "$K" "$K" sfault 48 22 $ED ) &
 wait
 rm -rf $T
 echo DONE >> $V/results/mutants.txt

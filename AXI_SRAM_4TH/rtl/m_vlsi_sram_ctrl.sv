@@ -195,7 +195,10 @@ module m_vlsi_sram_ctrl #(
         // registered before the OR, so the compare path is the decoder plus one XOR (PARA_ECC_GRAN <= 32 at
         // the safety levels, see the guard in the top level).
         logic [PARA_DATA_WD+2*PARA_NG-1:0] reg_dmm;
+        logic w_dec_use;
+        logic w_dec_use_n;
         logic reg_dec_use;                // the registered difference belongs to a word that was used
+        logic reg_dec_use_n;              // complementary copy: a stuck flag would switch the compare off unseen
         for (genvar g = 0; g < PARA_NG; g++) begin : g_grp
           logic [PARA_ECC_GRAN-1:0] s_data;
           logic s_sbe, s_ue, s_aerr;
@@ -224,14 +227,19 @@ module m_vlsi_sram_ctrl #(
         end
         // The decoder input is used only in the cycle a read or an RMW read returns. Other cycles are not
         // compared: the macro output may be unknown there and the source bit of the monitor is sticky.
+        assign w_dec_use = reg_rd_pending | i_ph_rd;
+        (* keep_hierarchy = "yes", dont_touch = "true" *)
+        VLSIT_CELL_INV u_inv_dec_use (.I(w_dec_use), .ZN(w_dec_use_n));
         always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_dec_use
           if (!i_rst_n) begin
-            reg_dec_use <= 1'b0;
+            reg_dec_use   <= 1'b0;
+            reg_dec_use_n <= 1'b1;
           end else begin
-            reg_dec_use <= reg_rd_pending | i_ph_rd;
+            reg_dec_use   <= w_dec_use;
+            reg_dec_use_n <= w_dec_use_n;
           end
         end
-        assign w_dmm = reg_dec_use & (|reg_dmm);
+        assign w_dmm = (reg_dec_use & (|reg_dmm)) | ~(reg_dec_use ^ reg_dec_use_n);
       end else begin : g_nodup
         assign w_dmm = 1'b0;
       end
@@ -324,7 +332,10 @@ module m_vlsi_sram_ctrl #(
       assign w_wd_word = {w_chk, w_wd_pre};
       if (PARA_DUP != 0) begin : g_dup
         logic [PARA_NG-1:0] reg_emm;
+        logic w_enc_use;
+        logic w_enc_use_n;
         logic reg_enc_use;                // the registered difference belongs to a committed write
+        logic reg_enc_use_n;              // complementary copy: a stuck flag would switch the compare off unseen
         for (genvar g = 0; g < PARA_NG; g++) begin : g_grp
           logic [PARA_CB-1:0] s_chk;
           (* keep_hierarchy = "yes", dont_touch = "true" *)
@@ -345,14 +356,19 @@ module m_vlsi_sram_ctrl #(
             end
           end
         end
+        assign w_enc_use = i_wr_commit;
+        (* keep_hierarchy = "yes", dont_touch = "true" *)
+        VLSIT_CELL_INV u_inv_enc_use (.I(w_enc_use), .ZN(w_enc_use_n));
         always_ff @(posedge i_clk or negedge i_rst_n) begin : p_ff_enc_use
           if (!i_rst_n) begin
-            reg_enc_use <= 1'b0;
+            reg_enc_use   <= 1'b0;
+            reg_enc_use_n <= 1'b1;
           end else begin
-            reg_enc_use <= i_wr_commit;
+            reg_enc_use   <= w_enc_use;
+            reg_enc_use_n <= w_enc_use_n;
           end
         end
-        assign w_emm = reg_enc_use & (|reg_emm);
+        assign w_emm = (reg_enc_use & (|reg_emm)) | ~(reg_enc_use ^ reg_enc_use_n);
       end else begin : g_nodup
         assign w_emm = 1'b0;
       end
